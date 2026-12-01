@@ -111,7 +111,7 @@ jobs:
           trap 'kill $SERVER 2>/dev/null || true' EXIT
           npx wait-on tcp:8081 --timeout 30000
 
-          cd tests/flows/fixtures/workspace
+          cd e2e/tests/flows/fixtures/workspace
           bru flow list flows/linear.flow.yml
           bru flow run flows/linear.flow.yml
 

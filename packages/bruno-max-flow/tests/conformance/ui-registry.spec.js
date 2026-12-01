@@ -3,7 +3,7 @@
  *
  * 001-C's scenarios are top-level describe blocks in this suite, each titled with its own id, so
  * that registry matches ids to tests directly. 002-C's are not: its scenarios are Playwright specs
- * under `tests/flows/` and jest specs beside the components in `bruno-app` and `bruno-electron`,
+ * under `e2e/tests/flows/` and jest specs beside the components in `bruno-app` and `bruno-electron`,
  * and most of them cite the spec
  * *section* they implement rather than the `U…` id. That is not wrong — a component test naming
  * §4.1 is more useful to the next reader than one naming `U4.15` — but it leaves no mechanical
@@ -32,7 +32,7 @@ const SPEC = path.join(ROOT, 'docs', 'specs', '002-api-flows-ui-conformance.md')
  * named on its own because it sits in bruno-electron's `src/app`, beside upstream's watchers.
  */
 const SEARCHED = [
-  path.join(ROOT, 'tests', 'flows'),
+  path.join(ROOT, 'e2e', 'tests', 'flows'),
   path.join(ROOT, 'packages', 'bruno-app', 'src', 'fork'),
   path.join(ROOT, 'packages', 'bruno-electron', 'src', 'ipc', 'flow'),
   path.join(ROOT, 'packages', 'bruno-electron', 'src', 'app', 'flowsWatcher.spec.js')

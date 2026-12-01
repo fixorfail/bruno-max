@@ -3,7 +3,7 @@
  *
  * 005-C's scenarios are spread across three suites: the engine's own (`edit-*.spec.js`,
  * `operations.spec.js`), the hosts' (`bruno-app/src/fork`, `bruno-electron/src/ipc/flow`), and the
- * e2e (`tests/flows/designer.spec.ts`). Most cite their `B…` id; the ones that cite a section instead
+ * e2e (`e2e/tests/flows/designer.spec.ts`). Most cite their `B…` id; the ones that cite a section instead
  * are listed here as traceability gaps, and the list can only shrink.
  */
 const fs = require('fs');
@@ -15,7 +15,7 @@ const SPEC = path.join(ROOT, 'docs', 'specs', '005-api-flow-builder-conformance.
 /** Where a `B…` id can be cited. */
 const SEARCHED = [
   __dirname,
-  path.join(ROOT, 'tests', 'flows'),
+  path.join(ROOT, 'e2e', 'tests', 'flows'),
   path.join(ROOT, 'packages', 'bruno-app', 'src', 'fork'),
   path.join(ROOT, 'packages', 'bruno-electron', 'src', 'ipc', 'flow')
 ];

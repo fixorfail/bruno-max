@@ -126,9 +126,9 @@ const RequestTabs = () => {
       {newRequestModalOpen && (
         <NewRequest collectionUid={activeCollection?.uid} onClose={() => setNewRequestModalOpen(false)} />
       )}
-      {collectionRequestTabs && collectionRequestTabs.length ? (
+      {activeCollection && collectionRequestTabs.length ? (
         <>
-          {isForkTab(activeTab) ? <ForkTabHeader tab={activeTab} /> : activeCollection && (
+          {isForkTab(activeTab) ? <ForkTabHeader tab={activeTab} /> : (
             <CollectionHeader
               collection={activeCollection}
               isScratchCollection={isScratchCollection}

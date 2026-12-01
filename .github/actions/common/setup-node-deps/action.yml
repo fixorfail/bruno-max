@@ -38,3 +38,4 @@ runs:
         npm run build:bruno-io
         npm run build:bruno-sqlite
         npm run build:bruno-max-flow
+        npm run generate:script-api-manifest

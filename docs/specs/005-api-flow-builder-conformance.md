@@ -53,7 +53,7 @@ packages/bruno-max-flow/tests/conformance/
 
 packages/bruno-electron/src/ipc/flow/index.spec.js    # §7 — the existing file, the existing pattern
 
-tests/flows/
+e2e/tests/flows/
   fixtures/workspace/flows/
     designer-linear.flow.yml       # three steps, no depends — the chain §4 rewires
     designer-empty.flow.yml        # version + meta + apis, no steps: — what the create form writes
@@ -79,7 +79,7 @@ reading the `.flow.yml` from the temp workspace and diffing it against the commi
 §2's fixtures-are-real-files rule, applied to the write side. Asserting on the graph alone would pass
 a writer that drew the right thing and wrote the wrong file.
 
-**`tests/utils/page/flows.ts` grows a `designer` namespace** with the affordances below. Selectors
+**`e2e/pages/flows.ts` grows a `designer` namespace** with the affordances below. Selectors
 stay `data-testid`:
 
 ```

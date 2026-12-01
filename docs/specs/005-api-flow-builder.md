@@ -61,7 +61,7 @@ commitments something outside this feature depends on:
 | **The round-trip guarantee** — what survives a structured edit, byte for byte | §9.1 | Every committed `.flow.yml` |
 | IPC channel names | §9.4 | The renderer, and the e2e suite |
 | Upstream files touched | §10 | Re-checked after every merge from upstream |
-| `data-testid` on the affordances | companion §2 | Every Playwright spec in `tests/flows/designer.spec.ts` |
+| `data-testid` on the affordances | companion §2 | Every Playwright spec in `e2e/tests/flows/designer.spec.ts` |
 
 Everything 001 and 002 already fixed — the format, `describeFlow`, the draft in
 `sources[pathname]`, the auto-save rule, the run view — remains theirs and is cited, not restated.
@@ -1068,7 +1068,7 @@ line:
 | A search library for the picker | `fast-fuzzy` is already a dependency of the app, used by upstream's own selection list |
 | The undo keybinding | Bound on the pane, the precedent the YAML tab set for ⌘S, rather than joining upstream's hotkey provider |
 | Upstream's request-pane tabs | Not reused — §6.2. The presentational leaves (the editable table, the code editors, the tab strip) carry no store dependency and are consumed as they are |
-| The e2e page module | `tests/utils/page/flows.ts` is fork-authored and already re-exported by the two lines 002 §12.1 counts |
+| The e2e page module | `e2e/pages/flows.ts` is fork-authored and already re-exported by the two lines 002 §12.1 counts |
 
 One precedent is deliberately not followed. 002 §12.1 rejected upstream's `SearchInput` for the
 sidebar's search row because it autofocuses and carries a fixed DOM `id`, and the row is rendered for

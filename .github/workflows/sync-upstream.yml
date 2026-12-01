@@ -250,7 +250,7 @@ jobs:
           \`npm test --workspaces\`.
 
           ### Still needs a human
-          - [ ] Playwright e2e — not run here. Upstream changes to \`tests/utils/page/\` helpers are
+          - [ ] Playwright e2e — not run here. Upstream changes to \`e2e/pages/\` helpers are
                 the most likely source of breakage.
           - [ ] Skim the diff for upstream changes that overlap fork behaviour without conflicting.
 

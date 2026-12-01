@@ -57,7 +57,7 @@ commitments something outside this feature depends on:
 | The `ListDirectory` port | §11.2 | Every host of `@bruno-max/flow` |
 | IPC channel names | §11.3 | The renderer, and the e2e suite |
 | Upstream files touched | §12.1 | Re-checked after every merge from upstream |
-| `data-testid` on graph nodes | companion §2 | Every Playwright spec in `tests/flows/` |
+| `data-testid` on graph nodes | companion §2 | Every Playwright spec in `e2e/tests/flows/` |
 
 Everything 001 already fixed — the format, `FlowEvent`, `StepResult`, the status and reason
 vocabulary, the capture layout — remains 001's contract and is cited, not restated.
@@ -3164,8 +3164,8 @@ and grows one row that was already there:
 | `packages/bruno-app/src/providers/ReduxStore/middlewares/snapshot/serializeSnapshot.js` | import, and write the fork's own section into the snapshot's `extras` (§7.2) | 2 |
 | `packages/bruno-app/src/providers/ReduxStore/slices/workspaces/actions.js` | import, and the restore of workspace-scoped flow tabs after the scratch collection mounts | 2 |
 | `packages/bruno-tests/src/index.js` | require and mount the `/api/settle` router — the stateful endpoint [002-C](./002-api-flows-ui-conformance.md) §2 needs for a polling scenario | 2 |
-| `tests/utils/page/index.ts` | re-export the flows page module | 1 |
-| `tests/utils/page/locators.ts` | import, and add `flows` to the common locator tree | 2 |
+| `e2e/pages/index.ts` | re-export the flows page module | 1 |
+| `e2e/pages/locators.ts` | import, and add `flows` to the common locator tree | 2 |
 
 **The `CodeEditor` row buys a linter that stops calling correct code broken.** A flow's script is
 evaluated with 001 §8.6's library composed into its prelude, so a helper is in scope by its name —
@@ -3185,7 +3185,7 @@ gap costs no upstream edit at all.
 
 **The last three rows are the e2e harness, and they are counted for the reason 001 §13.4 counts its
 two readme rows** — the manifest is a merge checklist, not a code inventory. Upstream owns
-`tests/utils/page/`'s barrel and its locator tree, and a merge that dropped either line takes
+`e2e/pages/`'s barrel and its locator tree, and a merge that dropped either line takes
 [002-C](./002-api-flows-ui-conformance.md)'s whole suite with it: every scenario reaches the UI
 through `common.flows`. Each is one line at the end of a list, and the flows page module they point
 at is a new file upstream does not have. `bruno-tests` is the same trade one layer down — a router

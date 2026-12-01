@@ -13,7 +13,7 @@
 
 const expectBothLoaded = (registry, tabs) => {
   expect(typeof tabs.addTab).toBe('function');
-  expect(tabs.NON_CLOSABLE_TAB_TYPES).toEqual(expect.arrayContaining(['workspaceOverview']));
+  expect(typeof tabs.default).toBe('function');
   expect(registry.forkReducers.flows).toBeDefined();
   expect(registry.forkSidebarSections).toHaveLength(1);
 };

@@ -36,11 +36,11 @@ should break something here.
 
 ## 2. Where these tests live
 
-`tests/flows/` — Playwright, per `.claude/rules/testing.md` and the `write-e2e-test` skill. The
+`e2e/tests/flows/` — Playwright, per `.claude/rules/testing.md` and the `write-e2e-test` skill. The
 `default` project.
 
 ```
-tests/flows/
+e2e/tests/flows/
   fixtures/
     workspace/                  # a workspace copied to a temp dir per test
       workspace.yml
@@ -68,7 +68,7 @@ and draw it from its step directories, claiming no outcome for it at all, and a 
 always had one would never take that path. §6's *live* captures are written to a real `.bruno-runs/`
 under the copied workspace and are not these.
 
-**`tests/utils/page/flows.ts` is the page module.** Every scenario reaches the UI through
+**`e2e/pages/flows.ts` is the page module.** Every scenario reaches the UI through
 `common.flows` rather than through raw selectors, which is what keeps a `data-testid` rename to one
 file; 002 §12.1 counts the two upstream lines that put it in the locator tree.
 
@@ -1322,7 +1322,7 @@ follow it. The row of the active fork tab is marked, and the folders that hold i
 reader then closes stays closed.
 
 *Pins 002 §4.1d.* Jest, in `packages/bruno-app/src/fork/flows/FlowSidebarSection/index.spec.js`, and
-end to end in `tests/flows/manage-files.spec.ts`.
+end to end in `e2e/tests/flows/manage-files.spec.ts`.
 
 ### U5.7 A flow tab is a tab the app can actually hold
 
