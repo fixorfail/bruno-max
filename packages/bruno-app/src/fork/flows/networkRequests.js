@@ -2,24 +2,16 @@ import { createSelector } from '@reduxjs/toolkit';
 import { collectionUidForScope } from './collectionScope';
 
 /**
- * What the DevTools network tab lists — 002 §8.5.
+ * The flow half of the DevTools network tab's list — 002 §8.5.
  *
  * A flow's requests leave the app through the dispatch port (002 §7.3) rather than through
- * `send-http-request`, so they never reach a collection's `timeline` and the panel could not see
- * them at all. Merging happens here, in one place, because the panel builds this list twice
- * (`Console/index.js` for the method counts, `NetworkTab/index.js` for the rows) and two merges
- * would drift.
+ * `send-http-request`, so they reach neither a collection's `timeline` nor the request store, and
+ * the panel could not see them at all. `Console/index.js` builds the panel's list and passes it to
+ * `NetworkTab`, so it is the one place these rows are merged in.
  *
  * A flow request is mapped into the timeline entry the panel already reads rather than the panel
- * being taught a second shape: nothing downstream of this selector needs to know flows exist.
+ * being taught a second shape: nothing downstream of the merge needs to know flows exist.
  */
-
-const collectionEntries = (collections) =>
-  collections.flatMap((collection) =>
-    (collection.timeline || [])
-      .filter((entry) => entry.type === 'request')
-      .map((entry) => ({ ...entry, collectionName: collection.name, collectionUid: collection.uid }))
-  );
 
 /**
  * Every row carries a collection, including a workspace-scoped flow's — see `collectionScope`. The
@@ -39,7 +31,6 @@ const flowEntries = (requestLogs, collections, workspaces) =>
     return {
       type: 'request',
       collectionUid,
-      collectionName: collections.find((entry) => entry.uid === collectionUid)?.name,
       folderUid: null,
       // The panel keys a row and its selection on this; an attempt is the finest thing that can be
       // selected, so it is what makes the id unique — a poll's twenty attempts are twenty rows.
@@ -58,14 +49,21 @@ const flowEntries = (requestLogs, collections, workspaces) =>
  * which is how upstream's own panel specs build one — renders the collection half rather than
  * throwing. Keeping that tolerance here is what stops the fork from having to edit those specs.
  */
-export const selectDevtoolsRequests = createSelector(
+export const selectFlowNetworkRequests = createSelector(
   [
-    (state) => state.collections.collections,
     (state) => state.flows?.requestLogs || [],
+    (state) => state.collections.collections,
     (state) => state.workspaces?.workspaces || []
   ],
-  (collections, requestLogs, workspaces) =>
-    [...collectionEntries(collections), ...flowEntries(requestLogs, collections, workspaces)].sort(
-      (left, right) => left.timestamp - right.timestamp
-    )
+  flowEntries
 );
+
+/**
+ * The panel lists only the active workspace's collections, and only what was sent since it was last
+ * cleared. The caller passes the collections it already scoped to, so a flow row is shown under
+ * exactly the rules a collection's own row is, and those rules stay written once, in the panel.
+ */
+export const flowRequestsWithin = (flowRequests, collections, clearedAt) => {
+  const collectionUids = new Set(collections.map((collection) => collection.uid));
+  return flowRequests.filter((entry) => collectionUids.has(entry.collectionUid) && entry.timestamp > clearedAt);
+};

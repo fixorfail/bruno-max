@@ -1934,11 +1934,18 @@ request tab.** A flow is the app sending HTTP, and a panel that lists what the a
 complete or misleading — a user who opens it mid-run and sees nothing concludes the flow never
 dispatched, which is exactly the failure it would be used to diagnose.
 
-Nothing about the panel makes this automatic. It lists a collection's `timeline`, which is appended
-by the `responseReceived` reducer on the `send-http-request` path; §7.3 deliberately routes a flow
-through `configureRequest` directly rather than through that handler, so a flow's requests reach no
-collection and the panel has no source for them. The dispatch port therefore reports each request
-it sends, on `main:flow-request-log-batch`, and the panel selects over both sources.
+Nothing about the panel makes this automatic. It lists the requests the app's request store kept and
+each collection's `timeline`, both fed from the `send-http-request` path; §7.3 deliberately routes a
+flow through `configureRequest` directly rather than through that handler, so a flow's requests reach
+neither and the panel has no source for them. The dispatch port therefore reports each request it
+sends, on `main:flow-request-log-batch`, and the panel merges those rows into its list.
+
+**Flow rows follow the panel's own scoping.** The panel lists only the active workspace's collections
+(the scratch collection included) and only what was sent since it was last cleared. The merge happens
+inside the panel's list-building, against the collections it has already scoped to and the clear
+time it already reads, so a flow row appears and disappears under exactly the rules a request tab's
+row does. A workspace-scoped flow's rows borrow the scratch collection (below), so they show in their
+own workspace and in no other.
 
 **The port reports, not the engine.** 001 §13.2 bounds what a `FlowEvent` carries rather than
 forbidding bodies outright: a `step:end` carries a `preview` of the request as sent and the response
@@ -3148,14 +3155,13 @@ The watcher starts from inside `registerFlowIpc`, so it rides 001's existing ent
 
 ### 12.1 The manifest delta
 
-001 §13.4's table is the contract for the whole feature. Run & observe adds **twelve files** to it,
+001 §13.4's table is the contract for the whole feature. Run & observe adds **eleven files** to it,
 and grows one row that was already there:
 
 | Upstream file | Edit | Lines |
 |---|---|---|
 | `packages/bruno-app/src/providers/App/useIpcEvents.js` | import, register fork IPC listeners, and call the returned disposer in the teardown | 3 |
-| `packages/bruno-app/src/components/Devtools/Console/index.js` | import, and select the request list through the registry (§8.5) | 2 |
-| `packages/bruno-app/src/components/Devtools/Console/NetworkTab/index.js` | the same import and selection | 2 |
+| `packages/bruno-app/src/components/Devtools/Console/index.js` | import, select the flow requests through the registry, and merge them into the panel's list under its own workspace and clear scoping (§8.5) | 4 |
 | `packages/bruno-app/src/components/RequestTabs/index.js` | imports, the strip's grouping rule, and the header a fork tab gets instead (§4.2) | 5 |
 | `packages/bruno-app/…/RequestTabs/RequestTab/index.js` | §4.4's close guard: one import, and a branch handing a fork tab to the registry | +3 |
 | `packages/bruno-app/src/components/CodeEditor/index.js` | a `knownGlobals` prop, into the linter's `globals` and re-linted when it changes — 005 §9.2 | 5 |
@@ -3290,11 +3296,12 @@ workspace switcher. Neither has anything to do with the flow. The grouping rule 
 brings its own header. Both go through leaf modules (`fork/tabTypes`, `fork/tabGroup`) rather than
 the registry, so upstream's tab strip does not pull the fork's component tree in.
 
-**The two DevTools lines each *replace* a block rather than add one.** Both files built the same
-list from collection timelines in their own `useMemo`; both now select it from the fork registry,
-which merges §8.5's flow requests in. The duplication going is why the edit is a net deletion — and
-a merge that reintroduces upstream's memo shows up as flow requests vanishing from the panel, which
-002-C U2.12 catches.
+**The DevTools lines add to a block rather than replace it.** `Console/index.js` builds the panel's
+list once and hands it to `NetworkTab`; the fork selects its flow requests through the registry and
+spreads them into that list through `flowRequestsWithin`, which filters by the collections and clear
+time the panel already computed. Upstream keeps owning which requests the panel shows, and the fork's
+rows follow any change to that rule without a fork edit. A merge that drops the spread shows up as
+flow requests vanishing from the panel, which 002-C U2.12 catches.
 
 **Which scopes to watch costs no upstream line at all.** §11.3 has the renderer name them, and the
 fork learns what is open by subscribing to `main:workspace-opened` and `main:collection-opened` —

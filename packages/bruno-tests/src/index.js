@@ -15,6 +15,7 @@ const fileBinaryRouter = require('./file-binary');
 const waitForRouter = require('./wait-for');
 const settleRouter = require('./settle');
 const largePayloadRouter = require('./large-payload');
+const contentLengthWithTransferEncodingRouter = require('./content-length-with-transfer-encoding');
 const grpcServer = require('./grpc');
 
 const app = new express();
@@ -68,6 +69,7 @@ app.use('/api/sse', sseRouter);
 app.use('/api/wait-for', waitForRouter);
 app.use('/api/settle', settleRouter);
 app.use('/api/large-payload', largePayloadRouter);
+app.use('/api/content-length-with-transfer-encoding', contentLengthWithTransferEncodingRouter);
 
 app.get('/ping', function (req, res) {
   return res.send('pong');

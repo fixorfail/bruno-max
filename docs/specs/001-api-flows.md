@@ -4423,8 +4423,7 @@ re-check after every upstream merge, and a change that adds to it needs justifyi
 | `bruno-app/…/providers/ReduxStore/index.js` | import + spread fork reducers into the map | 2 |
 | `bruno-app/…/providers/App/useIpcEvents.js` | import + register the fork's IPC listeners and tear them down | 3 |
 | `bruno-app/…/components/Sidebar/index.js` | import + spread fork sidebar sections | 2 |
-| `bruno-app/…/Devtools/Console/index.js` | import + read the request list through the fork selector (002 §8.5) | 2 |
-| `bruno-app/…/Devtools/Console/NetworkTab/index.js` | the same two lines, for the same selector | 2 |
+| `bruno-app/…/Devtools/Console/index.js` | import + select the flow requests, merge them into the panel's list, and list them as a dependency (002 §8.5) | 4 |
 | `packages/bruno-cli/readme.md` | an `API Flows` section — the commands, the flag table and the exit codes (§14.1, §14.2) | 47 |
 | `readme.md` (root) | one clause pointing at the authoring guide | 1 |
 
@@ -4441,15 +4440,15 @@ delegation needs one, and a manifest that undercounts by a third is not the thin
 against. `SpecialTab.js` is four because its switch had no `default:` to extend, so the delegation is
 a three-line case rather than an expression.
 
-**The two Devtools rows are the only ones that *replace* upstream code rather than sit beside it**,
-and they are the ones to look at hardest after a merge. Each drops a twenty-line `useMemo` that built
-the request list from collection timelines and reads `selectDevtoolsRequests` instead, because a
-flow's requests leave through the dispatch port (002 §7.3) and never reach a collection's timeline —
-so the panel could not see them at all. Two identical deletions in two files is what makes this worth
-a note: upstream owns that `useMemo`, and an upstream change to how a timeline entry is shaped lands
-as a silent behavioural divergence rather than as a conflict, since the code it would have conflicted
-with is gone. The fork selector is where the shape now lives, and it is one place rather than the two
-the panel had.
+**The Devtools row is the one to look at hardest after a merge**, because it edits upstream code
+rather than sitting beside it. A flow's requests leave through the dispatch port (002 §7.3) and never
+reach a collection's timeline or the request store, so the panel could not see them at all. The panel
+builds its list once, in `Console/index.js`, scoped to the active workspace's collections and to what
+was sent since the list was last cleared; the fork adds its rows inside that `useMemo`, through
+`flowRequestsWithin`, so they are scoped by the same collections and the same clear time rather than
+by a second copy of those rules. `NetworkTab/index.js` receives the merged list as a prop and needs no
+edit. An upstream change to how that list is scoped lands in the fork's rows with it; an upstream
+change to the shape of a row does not, and surfaces only as a flow row that renders differently.
 
 **The two readme rows are documentation, and they are here because the manifest is a merge
 checklist rather than a code inventory.** Upstream edits both files, so both conflict on their own

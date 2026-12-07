@@ -43,11 +43,8 @@ export const forkReducers = {
   flows: flowsReducer
 };
 
-/**
- * The DevTools network tab's list, collection timelines and flow requests merged — 002 §8.5. Both
- * halves of the panel select through this, so neither has to know which sources exist.
- */
-export { selectDevtoolsRequests } from './flows/networkRequests';
+/** The flow requests the DevTools network tab merges into its list — 002 §8.5. */
+export { selectFlowNetworkRequests, flowRequestsWithin } from './flows/networkRequests';
 
 export const forkSidebarSections = [{ id: 'flows', component: FlowSidebarSection }];
 

@@ -10,7 +10,6 @@ import {
   setSelectedRequest
 } from 'providers/ReduxStore/slices/logs';
 import { useResizableColumns } from 'hooks/useResizableColumns';
-import { selectDevtoolsRequests } from 'fork/registry';
 import { formatDuration } from 'utils/common';
 import StyledWrapper from './StyledWrapper';
 import { sortRequests } from './utils';
@@ -128,7 +127,7 @@ const RequestRow = ({ request, isSelected, onClick, gridTemplateColumns }) => {
   );
 };
 
-const NetworkTab = () => {
+const NetworkTab = ({ requests: allRequests }) => {
   const dispatch = useDispatch();
   const [sortConfig, setSortConfig] = usePersistedState({ key: 'devtools-network-sort', default: { key: null, direction: null } });
   const [savedColWidths, setSavedColWidths] = usePersistedState({ key: 'devtools-network-col-widths', default: null });
@@ -147,7 +146,6 @@ const NetworkTab = () => {
   });
 
   const { networkFilters, selectedRequest } = useSelector((state) => state.logs);
-  const allRequests = useSelector(selectDevtoolsRequests);
 
   const filteredRequests = useMemo(() => {
     return allRequests.filter((request) => {

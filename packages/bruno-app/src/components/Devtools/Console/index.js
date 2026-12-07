@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { usePersistedState } from 'hooks/usePersistedState';
 import { useSelector, useDispatch } from 'react-redux';
 import ReactJson from 'react-json-view';
@@ -19,12 +19,18 @@ import {
   setActiveTab,
   clearDebugErrors,
   updateNetworkFilter,
-  toggleAllNetworkFilters
+  toggleAllNetworkFilters,
+  clearNetworkRequests
 } from 'providers/ReduxStore/slices/logs';
 
-import { selectDevtoolsRequests } from 'fork/registry';
+import { selectFlowNetworkRequests, flowRequestsWithin } from 'fork/registry';
 import { DevToolsFilterDropdown } from './FilterDropdown';
 import LogIcon from './LogIcon';
+import useStoredEntries from 'hooks/useStoredEntries';
+import { clearStoredEntries } from 'utils/request-exchanges';
+import { selectActiveWorkspace } from 'src/selectors/collections';
+import { getWorkspaceCollections } from 'utils/collections';
+import { storedExchangeToTimelineEntry } from 'utils/timeline';
 import NetworkTab from './NetworkTab';
 import TerminalTab from './TerminalTab';
 import RequestDetailsPanel from './RequestDetailsPanel';
@@ -234,7 +240,34 @@ const ConsoleTab = ({ logs, filters, logCounts, onFilterToggle, onToggleAll, onC
 
 const Console = () => {
   const dispatch = useDispatch();
-  const { logs, filters, activeTab, selectedRequest, selectedError, networkFilters, debugErrors } = useSelector((state) => state.logs);
+  const { logs, filters, activeTab, selectedRequest, selectedError, networkFilters, debugErrors, networkRequestsClearedAt } = useSelector((state) => state.logs);
+  const collections = useSelector((state) => state.collections.collections);
+  const workspaces = useSelector((state) => state.workspaces.workspaces);
+  const activeWorkspace = useSelector(selectActiveWorkspace);
+  const workspaceUid = activeWorkspace?.uid;
+  const flowRequests = useSelector(selectFlowNetworkRequests);
+  const { rows: storedRequests } = useStoredEntries({
+    view: 'network',
+    workspaceUid,
+    live: true,
+    enabled: activeTab === 'network' && Boolean(workspaceUid)
+  });
+
+  const allRequests = useMemo(() => {
+    const clearedAt = networkRequestsClearedAt[workspaceUid] || 0;
+    const workspaceCollections = [
+      ...getWorkspaceCollections({ collections, workspaces, activeWorkspace }),
+      ...collections.filter((collection) => collection.uid === activeWorkspace?.scratchCollectionUid)
+    ];
+    const timelineRequests = workspaceCollections.flatMap((collection) => (collection.timeline || [])
+      .filter((entry) => entry.type === 'request' && entry.timestamp > clearedAt));
+    return [...(storedRequests || []).map(storedExchangeToTimelineEntry), ...timelineRequests, ...flowRequestsWithin(flowRequests, workspaceCollections, clearedAt)].sort((a, b) => a.timestamp - b.timestamp);
+  }, [storedRequests, collections, workspaces, activeWorkspace, workspaceUid, networkRequestsClearedAt, flowRequests]);
+
+  const handleClearNetworkRequests = () => {
+    clearStoredEntries('network', { workspaceUid }).catch((error) => console.error('Failed to clear the network requests', error));
+    dispatch(clearNetworkRequests({ workspaceUid, clearedAt: Date.now() }));
+  };
   const [savedDetailsPanelWidth, setSavedDetailsPanelWidth] = usePersistedState({ key: 'devtools-details-panel-width', default: 400 });
   const consoleRef = useRef(null);
   const [consoleWidth, setConsoleWidth] = useState(0);
@@ -268,8 +301,6 @@ const Console = () => {
     counts[log.type] = (counts[log.type] || 0) + 1;
     return counts;
   }, {});
-
-  const allRequests = useSelector(selectDevtoolsRequests);
 
   const filteredLogs = logs.filter((log) => filters[log.type]);
   const filteredRequests = allRequests.filter((request) => {
@@ -329,7 +360,7 @@ const Console = () => {
           />
         );
       case 'network':
-        return <NetworkTab />;
+        return <NetworkTab requests={allRequests} />;
       case 'performance':
         return <Performance />;
       case 'terminal':
@@ -389,6 +420,16 @@ const Console = () => {
                 headerLabel="Filter by Method"
                 title="Filter requests by method"
               />
+            </div>
+            <div className="action-controls">
+              <button
+                className="control-button"
+                onClick={handleClearNetworkRequests}
+                title="Clear all network requests"
+                data-testid="clear-network-requests"
+              >
+                <IconTrash size={16} strokeWidth={1.5} />
+              </button>
             </div>
           </div>
         );
