@@ -560,7 +560,41 @@ export const listFlowSuites = (scopeRoot) => async () => ipc().invoke('renderer:
  * the suite directory is open (002 §11.3), so `suite:start` can arrive first, and a stream the
  * renderer cannot yet name is one it would have to fold blind.
  */
+/**
+ * 001 §14.2's "did not pass": what a rerun of a suite picks up. A `skipped` flow is not one, because
+ * its file still skips it and a rerun cannot change that (001 §12.6). The CLI states the same rule.
+ */
+export const didNotPass = (record) => record.outcome !== 'passed' && record.outcome !== 'skipped';
+
+/**
+ * 002 §4.1b — a suite reads each flow from its file, so the open draft of a flow in it is written
+ * first, as the tab's *Save & run* does (§4.3). Without this, an edit made in the tab (a skip, a
+ * step) is not what the suite runs.
+ *
+ * A draft that the engine has not found to parse is not written, by §4.3's rule for auto-save. Its
+ * flow runs from the file. Resolves with the file names of those drafts, so the caller can say so. A
+ * write that fails rejects, and the suite does not start.
+ */
+const saveSuiteDrafts = (pathnames) => async (dispatch, getState) => {
+  const { flows, sources } = getState().flows;
+  const dirty = pathnames.filter((pathname) => {
+    const source = sources[pathname];
+    return Boolean(source) && source.content !== source.saved;
+  });
+  const saveable = dirty.filter((pathname) => sources[pathname].parses === true);
+
+  await Promise.all(
+    saveable
+      .map((pathname) => flows.find((flow) => flow.pathname === pathname))
+      .filter(Boolean)
+      .map((flow) => dispatch(saveFlowSource(flow)))
+  );
+
+  return dirty.filter((pathname) => !saveable.includes(pathname)).map(basenameOf);
+};
+
 export const rerunFailedFlows = ({ scopeRoot, suite }) => async (dispatch, getState) => {
+  const unsavedDrafts = await dispatch(saveSuiteDrafts(suite.flows.filter(didNotPass).map((record) => record.file)));
   const state = getState();
 
   /**
@@ -571,7 +605,7 @@ export const rerunFailedFlows = ({ scopeRoot, suite }) => async (dispatch, getSt
   const collection = find(state.collections.collections, (entry) => entry.pathname === scopeRoot);
 
   const flows = suite.flows
-    .filter((record) => record.outcome !== 'passed')
+    .filter(didNotPass)
     .map((record) => ({
       entry: record.file,
       // §12.5: a library flow's params are typed by hand before each run and live in the run panel's
@@ -579,7 +613,7 @@ export const rerunFailedFlows = ({ scopeRoot, suite }) => async (dispatch, getSt
       params: suppliedParams(get(state.flows.configurations, [record.file, 'params']))
     }));
 
-  return ipc().invoke('renderer:flow-run-suite', {
+  await ipc().invoke('renderer:flow-run-suite', {
     suiteId: suiteId(),
     scope: { workspaceRoot: scopeRoot, collectionRoot: collection ? scopeRoot : undefined },
     flows,
@@ -588,6 +622,7 @@ export const rerunFailedFlows = ({ scopeRoot, suite }) => async (dispatch, getSt
     // readable after the capture root has been moved or checked out somewhere else.
     retryOf: basenameOf(suite.dir)
   });
+  return { unsavedDrafts };
 };
 
 /**
@@ -605,13 +640,14 @@ export const rerunFailedFlows = ({ scopeRoot, suite }) => async (dispatch, getSt
  * invocations wearing one record.
  */
 export const runFlowSelection = (flows, parallel) => async (dispatch, getState) => {
+  const unsavedDrafts = await dispatch(saveSuiteDrafts(flows.map((flow) => flow.pathname)));
   const state = getState();
   const [first] = flows;
   const collection = first.collectionRoot
     ? find(state.collections.collections, (entry) => entry.pathname === first.collectionRoot)
     : undefined;
 
-  return ipc().invoke('renderer:flow-run-suite', {
+  await ipc().invoke('renderer:flow-run-suite', {
     suiteId: suiteId(),
     scope: scopeOf(first),
     flows: flows.map((flow) => ({
@@ -626,6 +662,7 @@ export const runFlowSelection = (flows, parallel) => async (dispatch, getState) 
     // does not care sends nothing rather than a number it had to invent.
     ...(parallel && parallel > 1 ? { parallel } : {})
   });
+  return { unsavedDrafts };
 };
 
 /**

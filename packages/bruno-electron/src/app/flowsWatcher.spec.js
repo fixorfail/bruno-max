@@ -117,6 +117,18 @@ describe('FlowsWatcher', () => {
     expect(sent('changeFile')[0][2].library).toBeUndefined();
   });
 
+  /** 001 §12.6: a suite skips the flow, so the sidebar row has to know it before anyone opens it. */
+  it('carries the skip and its reason, and only where the reason is stated', async () => {
+    const flowFile = path.join(flowsDir, 'vendor.flow.yml');
+    fs.writeFileSync(flowFile, 'version: 1\nmeta:\n  name: Vendor\n  skip:\n    reason: Sandbox down\n');
+
+    expect((await watcher.listFlows({ workspaceRoot }))[0].skip).toEqual({ reason: 'Sandbox down' });
+
+    fs.writeFileSync(flowFile, 'version: 1\nmeta:\n  name: Vendor\n  skip: true\n');
+
+    expect((await watcher.listFlows({ workspaceRoot }))[0]).not.toHaveProperty('skip');
+  });
+
   it('reports an add, a change and a delete, and stops once unwatched', async () => {
     watcher.addWatcher(win, { workspaceRoot });
     const flowFile = path.join(flowsDir, 'refund.flow.yml');

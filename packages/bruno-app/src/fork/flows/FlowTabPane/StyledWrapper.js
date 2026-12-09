@@ -33,6 +33,19 @@ const StyledWrapper = styled.div`
     cursor: default;
   }
 
+  /* 001 §12.6: a pill like the origin above, cut short with an ellipsis, since the reason is prose. */
+  .flow-skip-notice {
+    max-width: 24rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    padding: 0.0625rem 0.375rem;
+    border: 1px dotted ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    border-radius: 999px;
+    color: ${(props) => props.theme.colors.text.muted};
+    white-space: nowrap;
+    cursor: default;
+  }
+
   /* 005 §4: the draft's save state, or why the graph is not editable, at the end of the row the
      other controls are on — pushed there by the row, beside the warnings count. */
   .flow-designer-state,

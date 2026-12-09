@@ -715,6 +715,21 @@ describe('the flow listing', () => {
     expect(text()).toContain('1 library');
   });
 
+  /** 001 §12.6: a run with these arguments skips the flow, so the listing marks it in the same column. */
+  it('marks a skipped flow and counts the skipped flows', () => {
+    const { reporter, text } = capture({});
+
+    reporter.listing([
+      row('flows/checkout'),
+      row('flows/vendor', { skip: { reason: 'Down' } }),
+      row('flows/shared/login', { library: true, skip: { reason: 'Down' } })
+    ]);
+
+    expect(text()).toContain('flow, skipped');
+    expect(text()).toContain('library, skipped');
+    expect(text()).toContain('3 flows · 1 library · 2 skipped');
+  });
+
   it('counts one flow in the singular', () => {
     const { reporter, text } = capture({});
 
@@ -844,6 +859,26 @@ describe('L12.1 — the step line of a loop', () => {
     const { reporter, lines } = capture({ tty: false, env: {} });
     reporter.onEvent({ type: 'step:start', id: 'find_vendor', index: 0, operation: 'POST /vendors' });
     reporter.onEvent({ type: 'step:iteration', id: 'find_vendor', index: 0, iteration: 0, of: 3, value: 'v1' });
+
+    expect(lines).toEqual([]);
+  });
+});
+
+describe('a skipped flow', () => {
+  // 001 §12.6: the reason is the only thing a reader of the log can act on.
+  it('prints the flow and its reason, even under --quiet', () => {
+    const { reporter, text } = capture({ verbosity: 'quiet' });
+
+    reporter.flowSkipped('flows/vendor.flow.yml', 'Vendor sandbox down');
+
+    expect(text()).toContain('flows/vendor.flow.yml');
+    expect(text()).toContain('○ skipped · Vendor sandbox down');
+  });
+
+  it('prints nothing under --silent', () => {
+    const { reporter, lines } = capture({ verbosity: 'silent' });
+
+    reporter.flowSkipped('flows/vendor.flow.yml', 'Vendor sandbox down');
 
     expect(lines).toEqual([]);
   });

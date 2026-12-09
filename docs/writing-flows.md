@@ -38,6 +38,7 @@ implementers rather than authors.
 - [Scripts](#scripts)
 - [Datasets: running a flow per row](#datasets-running-a-flow-per-row)
 - [Sub-flows and library flows](#sub-flows-and-library-flows)
+- [Skipping a flow](#skipping-a-flow)
 - [Editing a flow in the app](#editing-a-flow-in-the-app)
 - [Running a flow](#running-a-flow)
 - [Validating a flow](#validating-a-flow)
@@ -179,6 +180,8 @@ meta:
   description: Creates a payment and settles it.
   tags: [checkout, smoke]
   library: false               # true = a reusable sub-flow, excluded from glob runs
+  skip:                        # optional; a suite skips the flow and reports why
+    reason: Vendor sandbox is down, see PAY-123
 
 apis:                          # alias -> OpenAPI document (path or URL)
   payments-api: ../../apispec/payments-v3.yml
@@ -1872,6 +1875,35 @@ or omitting a required one, is a validation error. Recursion is refused.
 
 In the app a library flow is marked `library` in the sidebar, and running one directly requires
 supplying its parameters.
+
+---
+
+## Skipping a flow
+
+Use `meta.skip:` to stop a flow from running for a time, for example while the service it calls is
+down. A suite does not run the flow. It reports the flow as `skipped`, with your reason.
+
+```yaml
+meta:
+  name: Vendor sync
+  skip:
+    reason: Vendor sandbox is down, see PAY-123
+```
+
+- **The reason is required.** `skip: true`, or a skip with no `reason:`, is a `schema-violation`
+  error. The flow is then reported `invalid` and is not skipped.
+- **`bru flow run` skips the flow everywhere**: in a directory run, and when you name the file. The
+  flow exits `0`. To run it anyway, add `--run-skipped`.
+- **Reports show the skip.** JUnit writes `<skipped message="<reason>"/>`, the JSON report has
+  `outcome: "skipped"` and `skip.reason`, and the console and the HTML report print the reason.
+- **Retries leave it out.** `--retries` and `--retry-failed` do not run a skipped flow again.
+- **A sub-flow call ignores the skip.** A `uses:` step runs the flow, so its callers keep working.
+- **In the app**, the sidebar row shows a `skipped` badge with the reason on hover. A suite run skips
+  the flow. The Run control in the flow's own tab still runs it, and the tab shows the reason.
+
+In the app, set the skip in the flow's own tab: with no step selected, open the **runs** tab of the
+flow settings, check **Skip**, and type the reason. Nothing is written until the reason is there. To
+stop skipping the flow, clear **Skip**, or delete the `skip:` block from the file.
 
 ---
 

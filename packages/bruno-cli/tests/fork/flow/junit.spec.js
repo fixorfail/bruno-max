@@ -572,3 +572,19 @@ describe('--retries and --retry-failed', () => {
     expect(xml).toMatch(/<system-out>[^<]*flaky[^<]*attempt 2[^<]*<\/system-out>/);
   });
 });
+
+describe('a flow the file skipped', () => {
+  // 001 §12.6: a CI gate stays green, and a tracker reads the case as not run rather than passed.
+  it('is a suite of one skipped case carrying the reason', () => {
+    const xml = format([
+      record({ outcome: 'skipped', result: undefined, durationMs: 0, skip: { reason: 'Vendor <sandbox> down' } })
+    ]);
+
+    const [chunk] = suitesOf(xml);
+    expect(suiteAttributes(chunk)).toMatchObject({ tests: '1', errors: '0', failures: '0', skipped: '1' });
+    expect(suiteProperties(chunk)).toMatchObject({ status: 'skipped' });
+    expect(chunk).toContain('<skipped message="Vendor &lt;sandbox> down"/>');
+    expect(chunk).not.toContain('<error');
+    expect(rootAttributes(xml)).toMatchObject({ tests: '1', errors: '0', skipped: '1' });
+  });
+});

@@ -67,9 +67,9 @@ const identify = (file, scope) => {
 };
 
 const summarize = (records) => {
-  // `flaky` is counted beside `passed` rather than instead of it: a flaky flow passed, and the four
+  // `flaky` is counted beside `passed` rather than instead of it: a flaky flow passed, and the five
   // outcome counts have to keep adding up to `total` for a report to be readable as one.
-  const flows = { total: records.length, passed: 0, failed: 0, cancelled: 0, invalid: 0, flaky: 0 };
+  const flows = { total: records.length, passed: 0, failed: 0, cancelled: 0, invalid: 0, skipped: 0, flaky: 0 };
   const steps = { ...EMPTY_STEPS };
 
   for (const record of records) {

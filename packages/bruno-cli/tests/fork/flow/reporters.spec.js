@@ -68,7 +68,7 @@ describe('the suite accumulator', () => {
 
     const result = suite.end({ exitCode: 1 });
 
-    expect(result.summary.flows).toEqual({ total: 3, passed: 1, failed: 1, cancelled: 0, invalid: 1, flaky: 0 });
+    expect(result.summary.flows).toEqual({ total: 3, passed: 1, failed: 1, cancelled: 0, invalid: 1, skipped: 0, flaky: 0 });
     expect(result.summary.steps).toEqual(summary({ total: 5, passed: 4, failed: 1 }));
     expect(result.exitCode).toBe(1);
     expect(result.durationMs).toBe(4000);
@@ -117,7 +117,7 @@ describe('the suite accumulator', () => {
       const result = suite.end({ exitCode: 0 });
 
       expect(result.flows[0]).toMatchObject({ outcome: 'passed', attempt: 2, flaky: true });
-      expect(result.summary.flows).toEqual({ total: 1, passed: 1, failed: 0, cancelled: 0, invalid: 0, flaky: 1 });
+      expect(result.summary.flows).toEqual({ total: 1, passed: 1, failed: 0, cancelled: 0, invalid: 0, skipped: 0, flaky: 1 });
     });
 
     // `flaky` is only ever set when true: every report format renders the value it finds, so a

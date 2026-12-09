@@ -85,6 +85,20 @@ describe('SuiteStrip', () => {
     expect(screen.getByTestId('flow-suite-flows/refund')).toHaveAttribute('data-status', 'failed');
   });
 
+  // 001 §12.6: the chip carries the engine's word and, on hover, the reason the file gives.
+  it('names a skipped flow\'s reason in its title', () => {
+    renderStrip(
+      suiteOf([
+        flow({ state: 'done', outcome: 'skipped', skip: { reason: 'Vendor sandbox down' } }),
+        flow({ entry: '/w/flows/refund.flow.yml', id: 'flows/refund', name: 'Refund', state: 'done', outcome: 'passed' })
+      ])
+    );
+
+    const chip = screen.getByTestId('flow-suite-flows/checkout');
+    expect(chip).toHaveAttribute('data-status', 'skipped');
+    expect(chip).toHaveAttribute('title', 'Checkout — skipped: Vendor sandbox down');
+  });
+
   it('marks the flow the tab is showing, and hands back the one that was clicked', () => {
     const refund = flow({ entry: '/w/flows/refund.flow.yml', id: 'flows/refund', name: 'Refund' });
     const onSelect = renderStrip(suiteOf([flow(), refund]), '/w/flows/checkout.flow.yml');

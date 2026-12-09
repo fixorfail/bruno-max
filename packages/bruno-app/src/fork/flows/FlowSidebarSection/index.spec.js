@@ -9,6 +9,15 @@ jest.mock('utils/common', () => ({
   uuid: () => `uid-${++mockUid}`
 }));
 
+// The section reports a suite's unsaved drafts and failures as toasts; the spec reads what it said.
+jest.mock('react-hot-toast', () => {
+  const toast = jest.fn();
+  toast.error = jest.fn();
+  toast.success = jest.fn();
+  return { __esModule: true, default: toast, Toaster: () => null };
+});
+
+import toast from 'react-hot-toast';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { DndProvider } from 'react-dnd';
@@ -161,6 +170,17 @@ describe('FlowSidebarSection', () => {
       renderSection({ flows: withLibraries, workspaces, activeWorkspaceUid: 'one' });
 
       expect(screen.getByTestId('flow-subgroup-libraries')).toBeInTheDocument();
+    });
+
+    /** 001 §12.6: the watcher's entry carries the skip, so the row says so before anyone opens it. */
+    it('marks a skipped flow, with its reason on hover', () => {
+      renderSection({
+        flows: [flowIn('/home/dev/workspace-one', 'vendor.flow.yml', undefined, { skip: { reason: 'Sandbox down' } })],
+        workspaces,
+        activeWorkspaceUid: 'one'
+      });
+
+      expect(screen.getByTestId('flow-skip-vendor.flow.yml')).toHaveAttribute('title', 'Sandbox down');
     });
 
     it('labels nothing when a scope has no libraries', () => {
@@ -1121,6 +1141,19 @@ describe('FlowSidebarSection', () => {
       expect(request.retryOf).toBe('suite-9');
     });
 
+    /** 001 §12.6: the file still skips a skipped flow, so a rerun could not change its outcome. */
+    it('leaves skipped flows out of the count', async () => {
+      listing(workspaceSuite([
+        record('/home/dev/workspace-one/flows/a.flow.yml', 'failed'),
+        record('/home/dev/workspace-one/flows/b.flow.yml', 'skipped'),
+        record('/home/dev/workspace-one/flows/c.flow.yml', 'passed')
+      ]));
+
+      await openMenu({ flows: workspaceFlows, workspaces, activeWorkspaceUid: 'one' });
+
+      expect(screen.getByTestId('flow-rerun-failed')).toHaveTextContent('Rerun failed flows (1)');
+    });
+
     it('sends only the flows that did not pass, in the roster\'s order', async () => {
       listing(workspaceSuite([
         record('/home/dev/workspace-one/flows/checkout.flow.yml', 'failed'),
@@ -1147,6 +1180,25 @@ describe('FlowSidebarSection', () => {
       expect(request.scope).toEqual({ workspaceRoot: '/home/dev/workspace-one', collectionRoot: undefined });
       expect(request.retryOf).toBe('suite-2');
       expect(request.suiteId).toEqual(expect.any(String));
+    });
+
+    // §4.1b: a rerun reads each flow from its file too, so an open draft of a rerun flow is saved first.
+    it('saves the open draft of a flow it reruns before the suite starts', async () => {
+      const refund = '/home/dev/workspace-one/flows/refund.flow.yml';
+      listing(workspaceSuite([record(refund, 'failed')]));
+
+      await openMenu({
+        flows: workspaceFlows,
+        workspaces,
+        activeWorkspaceUid: 'one',
+        sources: { [refund]: { content: 'version: 1\n# fixed\n', saved: 'version: 1\n', parses: true } }
+      });
+      fireEvent.click(screen.getByTestId('flow-rerun-failed'));
+
+      await waitFor(() => expect(invoke).toHaveBeenCalledWith('renderer:flow-run-suite', expect.anything()));
+      const channels = invoke.mock.calls.map(([channel]) => channel);
+      expect(channels.indexOf('renderer:flow-write-source')).toBeGreaterThan(-1);
+      expect(channels.indexOf('renderer:flow-write-source')).toBeLessThan(channels.indexOf('renderer:flow-run-suite'));
     });
 
     /**
@@ -1592,6 +1644,76 @@ describe('FlowSidebarSection', () => {
         }
       ]);
       expect(request.suiteId).toEqual(expect.any(String));
+    });
+
+    /**
+     * The host reads each flow from its file, so an edit still in a tab's draft would not be what
+     * the suite runs. The suite saves it first, as the tab's *Save & run* does.
+     */
+    describe('open drafts', () => {
+      const checkout = '/home/dev/workspace-one/flows/checkout.flow.yml';
+      const refund = '/home/dev/payments/flows/refund.flow.yml';
+      const writes = () => invoke.mock.calls.filter(([channel]) => channel === 'renderer:flow-write-source').map(([, request]) => request);
+
+      beforeEach(() => {
+        toast.mockClear();
+        toast.error.mockClear();
+      });
+
+      it('writes a draft that parses before the suite starts', async () => {
+        const { store } = renderSection({
+          flows: spanning,
+          workspaces,
+          activeWorkspaceUid: 'one',
+          collections: [{ pathname: '/home/dev/payments' }],
+          sources: { [checkout]: { content: 'version: 1\n# edited\n', saved: 'version: 1\n', parses: true } }
+        });
+
+        await runRequest();
+
+        expect(writes()).toEqual([
+          { entry: checkout, scope: { workspaceRoot: '/home/dev/workspace-one', collectionRoot: undefined }, content: 'version: 1\n# edited\n' }
+        ]);
+        const channels = invoke.mock.calls.map(([channel]) => channel);
+        expect(channels.indexOf('renderer:flow-write-source')).toBeLessThan(channels.indexOf('renderer:flow-run-suite'));
+        expect(store.getState().flows.sources[checkout].saved).toBe('version: 1\n# edited\n');
+        expect(toast).not.toHaveBeenCalled();
+      });
+
+      it('leaves a draft that does not parse, runs the suite, and says which file ran as saved', async () => {
+        renderSection({
+          flows: spanning,
+          workspaces,
+          activeWorkspaceUid: 'one',
+          collections: [{ pathname: '/home/dev/payments' }],
+          sources: { [refund]: { content: 'version: 1\nsteps: [\n', saved: 'version: 1\n', parses: false } }
+        });
+
+        await runRequest();
+
+        expect(writes()).toEqual([]);
+        await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.stringContaining('refund.flow.yml')));
+      });
+
+      it('does not start the suite when a draft cannot be written', async () => {
+        invoke = jest.fn(async (channel) => {
+          if (channel === 'renderer:flow-write-source') throw new Error('EACCES: permission denied');
+          return [];
+        });
+        window.ipcRenderer = { invoke };
+        renderSection({
+          flows: spanning,
+          workspaces,
+          activeWorkspaceUid: 'one',
+          collections: [{ pathname: '/home/dev/payments' }],
+          sources: { [checkout]: { content: 'version: 1\n# edited\n', saved: 'version: 1\n', parses: true } }
+        });
+
+        fireEvent.click(screen.getByTestId('flows-header-run'));
+
+        await waitFor(() => expect(toast.error).toHaveBeenCalledWith('EACCES: permission denied'));
+        expect(invoke).not.toHaveBeenCalledWith('renderer:flow-run-suite', expect.anything());
+      });
     });
 
     /**

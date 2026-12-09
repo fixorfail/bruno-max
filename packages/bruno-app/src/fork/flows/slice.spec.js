@@ -536,6 +536,23 @@ describe('the flows slice', () => {
       expect(state.suiteRun.flows[1].outcome).toBe('invalid');
     });
 
+    /** 001 §12.6: a skipped flow never starts, and its chip needs the reason the host sent. */
+    it('keeps a skipped flow\'s reason', () => {
+      let state = startedSuite();
+      state = withSuite(state, {
+        type: 'suite:flow-end',
+        entry: refund,
+        outcome: 'skipped',
+        skip: { reason: 'Vendor sandbox down' }
+      });
+
+      expect(state.suiteRun.flows[1]).toMatchObject({
+        state: 'done',
+        outcome: 'skipped',
+        skip: { reason: 'Vendor sandbox down' }
+      });
+    });
+
     it('completes on suite:end, recording the directory it wrote', () => {
       let state = startedSuite();
       state = withSuite(state, {

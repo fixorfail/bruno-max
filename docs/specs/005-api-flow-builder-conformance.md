@@ -516,12 +516,15 @@ false` dropped as falsy.
 Open `designer-linear`. With nothing selected the sheet below the graph is the flow's settings, and
 `validateSchema` reads *default — on* rather than *off*. Choose *off*: one `config.patch` sets it.
 Choose *default* again: one `config.patch` unsets it. On the *runs* tab, `concurrency` emptied unsets
-the key and a field inside `retry:` rewrites that map around the one entry it edits. Select a step —
+the key and a field inside `retry:` rewrites that map around the one entry it edits. Check *Skip* on
+the *runs* tab: nothing is written until a reason is typed, then one `meta.skip` carries the trimmed
+reason; clear the box and one `meta.skip` with no reason removes it. Select a step —
 the sheet is the step editor; click the drawing's background, or press Escape, and it is the flow's
 settings again.
 
-*Pins 005 §6.8, §6.5, §9.1, 001 §5.2.* A pane reachable only by re-clicking the selected node; a
-flow-level flag offering *inherit*; a cleared field writing the default out.
+*Pins 005 §6.8, §6.5, §9.1, 001 §5.2, §12.6.* A pane reachable only by re-clicking the selected node; a
+flow-level flag offering *inherit*; a cleared field writing the default out; a skip written with no
+reason.
 
 ### B2.16 The graph's panels open the flow's interface
 

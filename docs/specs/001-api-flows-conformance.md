@@ -82,6 +82,7 @@ tests/conformance/
   collection-auth.spec.js     # R9.13 — the stored-auth → AuthProfile mapping, against materialize.ts directly
   subflow-resolution.spec.js  # R12.1 — §12.2's `uses:` targets, relative and `workspace:`-prefixed
   subflow-exports.spec.js     # R12.2 — §12.1's exports, and the slot-sourced kind
+  flow-skip.spec.js           # R12.3 — §12.6's meta.skip: through every reader of meta:, and its one writer
 ```
 
 The write ports (`WriteFile`, `ListDirectory`) are stubbed as an **in-memory
@@ -2357,6 +2358,32 @@ caller's step, and an export whose slot nobody wrote is `''` and does not. A cal
 slot, so the alternative — omitting it — would make "no branch ran" indistinguishable at the call
 site from a library that failed, and a fallback branch that legitimately writes nothing would skip
 work the author meant to run.
+
+### R12.3 — `meta.skip:` is read only where it states a reason
+
+**Pins:** §12.6's skip; §5.4's schema; 005 §9.1's `meta.skip` edit, the one writer of the skip.
+
+The run hosts decide the skip, so the engine's part is to read it one way in every reader:
+`readFlowMeta` (the watcher's read, and each run host's), `readFlowEditModel` (005 §6.8's pane), and
+`readFlowSummary` (`bru flow list`'s). 002 §4.4's dialog does not read or write the skip, so the skip
+is set in one place in the app.
+
+| Case | Expected |
+|---|---|
+| `skip: { reason: "  Down  " }` | every reader returns `{ reason: 'Down' }`, and the schema reports nothing |
+| no `skip:` | no reader returns a `skip` key |
+| `skip: true`, a bare string, `{}`, a blank reason, a number | no reader returns a skip; the schema reports a `schema-violation` error at `meta.skip` |
+| text that does not parse | `readFlowMeta` returns `{}`, so the host reports the flow `invalid` |
+| `meta.skip`, given a reason | writes `skip:` as a mapping with the trimmed reason, creating `meta:` after `version:` if needed |
+| `meta.skip`, given no reason or a blank one | removes `skip:`, and removes `meta:` if it was the last key |
+| `meta.skip`, over an existing skip | changes the reason alone, and keeps a comment beside it |
+| `meta.skip`, over a skip the schema rejects | writes a skip the schema accepts |
+| `writeFlowProperties`, over a skipped flow | keeps the skip and its comment; `readFlowProperties` returns no `skip` |
+
+The third row is the decision in this requirement. A reader that accepted a skip the schema rejects
+would park a flow that `bru flow validate` reports as broken, with nothing to say why. The CLI's
+`skip.integration.spec.js` pins what a run does with the skip: exit `0`, `--run-skipped`, the reports,
+and that a skip with no reason exits `2`.
 
 ### R10.1 — A connector file supplies an operation's outputs
 

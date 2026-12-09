@@ -54,6 +54,11 @@ const StyledWrapper = styled.div`
       color: ${(props) => props.theme.colors.text.warning};
     }
 
+    /* 001 §12.6: muted like a flow not reached yet, and dotted so the two read apart. */
+    &.skipped {
+      border-style: dotted;
+    }
+
     /* The flows in flight, which under 003 §2 is more than one at a time — the fact this strip
        exists to show, and the one a progress counter cannot. */
     &.running {

@@ -197,6 +197,8 @@ meta:
   testId: C1000                # optional; a test-management case id carried into reports — see §14.8.1b
   tags: [checkout, smoke]
   library: false               # default false; true excludes it from glob runs — see §12.5
+  skip:                        # optional; parks the flow as skipped, with a reason — see §12.6
+    reason: Vendor sandbox is down, see PAY-123
 
 apis:                          # alias -> OpenAPI document
   payments-api: ../../apispec/payments-v3.yml
@@ -3541,6 +3543,49 @@ run's own environment, which is what a sub-flow's caller does for it.
 
 `bru flow list` marks library flows, so the distinction is visible without opening files.
 
+### 12.6 Skipped flows
+
+**A flow that declares `meta.skip:` with a `reason:` is a skipped flow.** A suite does not run it,
+and records it with the outcome `skipped` and the reason, so the report says what was left out and
+why. It is for a flow that is temporarily wrong to run: the service it calls is down, or the flow
+waits for a fix. Deleting the flow, or commenting it out, loses it from every report; a skip keeps it
+visible until someone removes the skip.
+
+```yaml
+meta:
+  name: Vendor sync
+  skip:
+    reason: Vendor sandbox is down, see PAY-123
+```
+
+**The reason is required.** `skip:` without a non-blank `reason:` — a bare `skip: true`, a bare
+string, an empty mapping — is a `schema-violation` error (§5.4), and the flow is not skipped. It goes
+to validation like any other flow and is reported `invalid`. A skip that says nothing is the failure
+this rule exists to prevent: a suite that went green because a flow quietly stopped running.
+
+**The run host decides the skip, before validation, and `runFlow` never sees it.** A skipped flow is
+often skipped because it is broken, so validating it first would report it `invalid` and defeat the
+skip. `readFlowMeta` is the one reader both hosts use, so the CLI and the app cannot disagree about
+which flows a suite skips. A file that does not parse has no skip, and is reported `invalid`.
+
+**Naming a skipped flow does not run it.** Unlike §12.5's library flag, which only changes discovery,
+a skip holds wherever the flow is selected — `bru flow run flows/vendor.flow.yml` reports it skipped
+and exits `0`. A CI job that lists files by name is the case this protects. `--run-skipped` (§14.1)
+runs skipped flows as ordinary ones, for the person checking whether the reason still holds. In the
+app, running a skipped flow from its own tab runs it, and the tab shows the reason
+([002](./002-api-flows-ui.md) §4.4); a suite the app runs skips it, as the CLI does.
+
+**A skip applies to a standalone run only.** A `uses:` step that invokes a skipped flow (§12.2) runs
+it: the skip is a decision about the flow's own place in a suite, and a caller that depends on it
+would otherwise fail for a reason it cannot see.
+
+**A skipped flow is reported, never counted as a pass.** It exits `0` (§14.2), because nothing failed.
+`--retries` and `--retry-failed` do not re-run it, because nothing could change its outcome. Every
+reporter writes it with its reason: JUnit as `<skipped message="<reason>"/>` (§14.8.1, §14.8.1b),
+JSON as `outcome: "skipped"` with `skip.reason` (§14.8.2), and the console and HTML with the reason
+beside the flow (§14.7, §14.8.3). `bru flow validate` still validates a skipped flow, because it
+checks files and not runs.
+
 ---
 
 ## 13. Execution architecture and fork isolation
@@ -4563,6 +4608,7 @@ against a flag the CLI would carry forever and would owe an answer for every oth
 | `--grep <pattern>` | Run only the selected flows this case-insensitive regular expression matches |
 | `--grep-invert <pattern>` | Drop the selected flows it matches, over the same fields; excluding wins over including |
 | `--bail` | Stop after the first failing flow when several were selected |
+| `--run-skipped` | Run flows that `meta.skip:` parks, as ordinary flows (§12.6) |
 | `--retry-failed [suite]` | Re-run the flows a past suite did not pass, in a new suite of their own; with no value, the newest suite under the scope's capture root (§14.2) |
 | `--retries <n>` | After the selection completes, re-run flows that did not pass, up to `n` more times. Default 0 (§14.2) |
 | `--reporter <spec>` | Repeatable. `<module>` or `<module>=<path>`; `<module>` is a built-in (`junit`\|`junit-flows`\|`json`\|`html`), a path, or a package name. `=<path>` is optional for a built-in — it defaults into the invocation's suite directory, alongside every selected flow's own run directory (§14.8.5) — and required for a custom module |
@@ -4719,7 +4765,7 @@ since it sends nothing; `list` returns only `0` or `3` (§14.3b); and `schema` r
 
 | Code | Meaning |
 |---|---|
-| `0` | All flows passed (or validated clean) |
+| `0` | All flows passed (or validated clean), or were skipped (§12.6) |
 | `1` | A step, assertion, or schema validation failed |
 | `2` | The flow did not run — parse error, cycle, unresolved operation, visibility violation, or a run refused before it started; also warnings under `--strict` |
 | `3` | Usage error — bad flags, a value outside a flag's choices, an action the command does not have, no flows matched |
@@ -4803,7 +4849,9 @@ flows, replaying every side effect the earlier attempt already committed — the
 `retry:` on a `uses:` step applies here at the scale of a whole file — so both are off unless asked
 for, and `--retries` defaults to `0`.
 
-**"Did not pass" is `failed`, `cancelled` *and* `invalid` — everything that is not `passed`.** An
+**"Did not pass" is `failed`, `cancelled` *and* `invalid` — everything that is not `passed` or
+`skipped`.** A `skipped` flow (§12.6) is left out because a re-run cannot change it: the file still
+skips it. An
 `invalid` flow re-fails validation immediately and cheaply, so including it costs almost nothing.
 Excluding it is what costs: the flow that failed to parse would drop out of every subsequent retry,
 and a mistyped selection would shrink silently until the suite being re-run is no longer the suite
@@ -5486,6 +5534,11 @@ one that drifts.
 `passed`, `failed` or `cancelled` — deliberately *not* the step words, so a log line is unambiguous
 about what it describes.
 
+**A flow in a suite has an outcome as well** (`FlowOutcome`, §14.8): a run's status, or `invalid` when
+it never ran, or `skipped` when §12.6's `meta.skip:` parked it. `skipped` is the one step word a flow
+outcome uses, and it is safe to share: a skipped flow has no run, so no step line ever sits beside it.
+It is also the word JUnit uses for the same idea.
+
 **Step reasons.** Present whenever a step is not a plain `success`.
 
 | Reason | Status | Meaning |
@@ -5714,9 +5767,13 @@ One line per flow as it completes, then an aggregate:
 ```
 ✓ flows/checkout.flow.yml     6 steps   2.3s
 ✗ flows/refunds.flow.yml      4 steps   1.1s
+○ flows/vendor.flow.yml       skipped — Vendor sandbox is down, see PAY-123
 
-2 flows · 1 failed · 1 passed · 3.4s
+3 flows · 1 failed · 1 passed · 1 skipped · 3.4s
 ```
+
+A skipped flow (§12.6) prints its reason on its own line, because the reason is the only thing a
+reader of the log can act on.
 
 Failure blocks are printed under their own flow, not deferred to the end, so a `--bail` run stops
 with the reason already on screen.
@@ -5743,18 +5800,22 @@ position information retained rather than into plain objects.
 The flows a `run` with the same arguments would execute (§14.3b), one per line, then a count:
 
 ```
-id        kind     steps  tags             file
-checkout  flow         6  checkout, smoke  flows/checkout.flow.yml
-refunds   flow         4  refunds          flows/refunds.flow.yml
-login     library      1  —                flows/shared/login.flow.yml
+id        kind           steps  tags             file
+checkout  flow               6  checkout, smoke  flows/checkout.flow.yml
+refunds   flow               4  refunds          flows/refunds.flow.yml
+vendor    flow, skipped      2  —                flows/vendor.flow.yml
+login     library            1  —                flows/shared/login.flow.yml
 
-3 flows · 1 library
+4 flows · 1 library · 1 skipped
 ```
 
 Library flows (§12.5) are marked because they are excluded from directory runs, and a flow silently
 not running is the thing this column exists to prevent. The one above is in the listing because it
 was named on the command line, which is also what would run it; through `flows/` alone it would be
 absent here exactly as it is from the run.
+
+A skipped flow (§12.6) is marked in the same column, for the same reason: the run does not execute it.
+It is listed either way, because a skip is reported and not hidden.
 
 The `id` column is §5.2's path-derived identity shown by its final segment; when two flows share a
 segment, both are printed with as much of their path as tells them apart, and the ones that do not
@@ -5786,8 +5847,9 @@ the file `RunResult` is defined in:
 import type { Diagnostic, FlowEvent, RunResult, RunSummary } from './result';
 
 /** Why a flow in the selection ended the way it did. `invalid` = it never ran (validation error, or
- *  `runFlow` refused it — a missing required param); the diagnostics say which. */
-export type FlowOutcome = 'passed' | 'failed' | 'cancelled' | 'invalid';
+ *  `runFlow` refused it — a missing required param); the diagnostics say which. `skipped` = it never
+ *  ran because its `meta.skip:` parked it (§12.6); `FlowRunRecord.skip` says why. */
+export type FlowOutcome = 'passed' | 'failed' | 'cancelled' | 'invalid' | 'skipped';
 
 export type FlowIdentity = {
   /** Absolute path of the .flow.yml. */
@@ -5809,6 +5871,8 @@ export type FlowRunRecord = FlowIdentity & {
   result?: RunResult;
   /** Pre-run validation diagnostics, plus a `run-refused` error when `runFlow` rejected. */
   diagnostics: Diagnostic[];
+  /** §12.6's skip, present only beside `outcome: 'skipped'`. */
+  skip?: { reason: string };
   /** Which attempt this record is of (§14.2's `--retries`). Absent for 1. */
   attempt?: number;
   /** An earlier attempt did not pass and a later one did. Only ever set beside `outcome: 'passed'`. */
@@ -5816,8 +5880,8 @@ export type FlowRunRecord = FlowIdentity & {
 };
 
 export type SuiteSummary = {
-  /** `flaky` is counted *beside* `passed`, so the four outcome counts still sum to `total`. */
-  flows: { total: number; passed: number; failed: number; cancelled: number; invalid: number; flaky: number };
+  /** `flaky` is counted *beside* `passed`, so the five outcome counts still sum to `total`. */
+  flows: { total: number; passed: number; failed: number; cancelled: number; invalid: number; skipped: number; flaky: number };
   /** Every flow's `result.summary`, summed. */
   steps: RunSummary;
 };
@@ -6024,6 +6088,11 @@ every diagnostic in `FlowRunRecord.diagnostics`. It never ran, so there is no st
 and no iteration to name a suite after; one case is the closest honest description of "this flow
 could not be tried."
 
+**A flow with outcome `skipped` (§12.6) becomes a suite of its own in the same way**, `tests="1"
+skipped="1"`, one testcase named after the flow, carrying `<skipped message="<reason>"/>`. It is
+counted as skipped and never as a failure, so a CI gate stays green, and a test-management import
+reads the case as not run rather than as passed.
+
 Suite `<system-out>` carries `RunResult.diagnostics` — warnings that did not stop the run — one per
 line, `captureDir` when present, and, for a flaky flow, the line naming the attempt it passed on.
 
@@ -6090,6 +6159,7 @@ every `failed` step, across every iteration the flow ran:
   ran.
 - `invalid` → `<error type="<first diagnostic code>">` listing every diagnostic in
   `FlowRunRecord.diagnostics`, the same body §14.8.1 writes for its own invalid-flow suite.
+- `skipped` → `<skipped message="<reason>"/>`, counted in the suite's `skipped=` (§12.6).
 
 **A dataset flow is one testcase, its rows folded inside rather than one per row** — the opposite of
 §14.8.1's one suite per iteration, and deliberately so: this shape exists for a tracker that wants
@@ -6137,7 +6207,8 @@ network access at read time — so it opens correctly offline and survives as a 
 long after the pipeline that produced it is gone. Header (command, started/finished, duration, exit
 code), summary cards, one section per flow with its iterations' step tables, and an expandable detail
 block per failed or skipped step. A `--retry-failed` suite names the suite it re-ran once, in that
-header. A flaky flow keeps its ordinary pass badge and gains a second, distinctly coloured **Flaky**
+header. A skipped flow (§12.6) has a **Skipped** badge and its reason in place of step tables, since
+it has none. A flaky flow keeps its ordinary pass badge and gains a second, distinctly coloured **Flaky**
 one beside it, plus the attempt it passed on: a badge that *replaced* the pass would be a third
 outcome in a page whose whole vocabulary is pass and fail, and this flow passed. **Every
 interpolated string is HTML-escaped** — a response body or

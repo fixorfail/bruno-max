@@ -196,16 +196,22 @@ const iterationSuite = (record, iteration, result, { cwd, hostname }) => {
  * A flow that never ran still gets a suite: a selection whose flow was mis-typed and a selection
  * whose flow failed look identical in a report that only lists what executed, and the first is the
  * one nobody notices.
+ *
+ * A `skipped` flow (001 §12.6) never ran either, and its one case carries `<skipped>` with the
+ * reason, so a CI gate stays green and a tracker reads the case as not run.
  */
-const invalidSuite = (record, { cwd, hostname }) => {
-  const diagnostics = record.diagnostics || [];
+const neverRanSuite = (record, { cwd, hostname }) => {
+  const skipped = record.outcome === 'skipped';
+  const outcome = skipped
+    ? { skipped: { '@message': clean(record.skip.reason) } }
+    : outcomeElement('error', diagnosticsError(record.diagnostics || []));
 
   return {
     '@name': clean(record.id),
     '@tests': 1,
     '@failures': 0,
-    '@errors': 1,
-    '@skipped': 0,
+    '@errors': skipped ? 0 : 1,
+    '@skipped': skipped ? 1 : 0,
     '@time': seconds(record.durationMs),
     '@timestamp': timestamp(record.startedAt),
     '@hostname': clean(hostname),
@@ -222,11 +228,11 @@ const invalidSuite = (record, { cwd, hostname }) => {
       {
         '@name': clean(record.id),
         '@classname': clean(record.id),
-        // A flow that never ran is exactly what a rerun should pick up, so it carries the same
+        // A flow that never ran is what a rerun should pick up, so it carries the same
         // attribute the steps of a flow that did carry.
         '@file': clean(forDisplay(record.file, cwd)),
         '@time': seconds(record.durationMs),
-        ...outcomeElement('error', diagnosticsError(diagnostics))
+        ...outcome
       }
     ]
   };
@@ -237,7 +243,7 @@ const formatJUnit = (suite, { hostname = os.hostname(), cwd = process.cwd() } = 
   const suites = (suite.flows || []).flatMap((record) =>
     record.result
       ? record.result.iterations.map((iteration) => iterationSuite(record, iteration, record.result, environment))
-      : [invalidSuite(record, environment)]
+      : [neverRanSuite(record, environment)]
   );
 
   const total = (attribute) => suites.reduce((sum, entry) => sum + entry[attribute], 0);

@@ -49,7 +49,7 @@ const SuiteStrip = ({ suite, selectedEntry, onSelect }) => {
             type="button"
             className={`suite-chip ${state}${selected ? ' is-selected' : ''}`}
             aria-pressed={selected}
-            title={`${flow.name || flow.id} — ${state}`}
+            title={`${flow.name || flow.id} — ${state}${flow.skip ? `: ${flow.skip.reason}` : ''}`}
             data-status={state}
             data-testid={`flow-suite-${flow.id}`}
             onClick={() => onSelect(flow)}

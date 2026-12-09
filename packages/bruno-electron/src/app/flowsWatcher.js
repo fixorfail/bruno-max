@@ -111,9 +111,9 @@ const buildFolderEntry = (pathname, { workspaceRoot, collectionRoot }) =>
   collectionRoot ? { pathname, workspaceRoot, collectionRoot } : { pathname, workspaceRoot };
 
 /**
- * What the sidebar knows about a flow nobody has opened: 002 §4.1's display name and library flag —
- * `meta.name` and `meta.library` — and the strings its search box matches the flow on. Nothing else
- * the file says.
+ * What the sidebar knows about a flow nobody has opened: 002 §4.1's display name, library flag and
+ * skip — `meta.name`, `meta.library` and `meta.skip` — and the strings its search box matches the
+ * flow on. Nothing else the file says.
  *
  * Read here rather than from `describeFlow` because the sidebar names every flow it lists and
  * describing one resolves its sub-flows and its OpenAPI documents, which `readSpec` will fetch over
@@ -178,7 +178,7 @@ const buildEntry = (pathname, scope) => {
     return { entry, specs: [] };
   }
 
-  const { name, library, terms, specs } = flowFieldsOf(pathname, scope);
+  const { name, library, skip, terms, specs } = flowFieldsOf(pathname, scope);
   if (name) {
     entry.name = name;
   }
@@ -186,6 +186,10 @@ const buildEntry = (pathname, scope) => {
   // every flow in the list. Absent rather than `false` when undeclared, like the fields around it.
   if (library) {
     entry.library = true;
+  }
+  // 001 §12.6: a suite skips this flow, and a row that did not say so would hide it.
+  if (skip) {
+    entry.skip = skip;
   }
   // 001 §5.2's identity and `meta:`, plus each step's name and the scalars in its own `meta:`. The
   // list is what the sidebar's search box filters on, and it is the engine's extraction rather than

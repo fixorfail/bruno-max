@@ -231,8 +231,10 @@ as an unknown tag — so a watcher parsing for itself would report every flow ca
 unreadable and name it after its file, a failure with no error anywhere and no sign but a name that
 looks like the one a flow gets when it declares none.
 
-**The watcher reads `meta.name` and `meta.library`, and indexes what a flow is searchable on
-(§4.1b) — nothing else the file says.** `apiSpecsWatcher` parses each file to extract `info.title`,
+**The watcher reads `meta.name`, `meta.library` and `meta.skip`, and indexes what a flow is searchable
+on (§4.1b) — nothing else the file says.** A flow that 001 §12.6's skip parks carries a `skipped`
+badge on its row, with the reason as the badge's tooltip, because a suite does not run it and a row
+that did not say so would hide that. `apiSpecsWatcher` parses each file to extract `info.title`,
 and the flow watcher reads its handful of fields for the same reason: the sidebar names, groups and
 filters every flow it lists, including the ones nobody has opened. All three come out of **one**
 parse of the text the watcher has already read, which is why 001 §13.2's extraction is a parse rather
@@ -373,6 +375,13 @@ suite** — through §11.3's `renderer:flow-run-suite`, the channel §10's rerun
 are excluded because 001 §12.5 keeps them out of a glob run: running one means supplying its
 `params:` first, which is a decision per invocation and not one a button over a list can make. §4.1
 already lists them apart for that reason, so the button and the listing agree.
+
+**Open drafts are saved before the suite starts.** The host reads each flow from its file, so an
+edit still in a tab's draft — a skip set in 005 §6.8's pane, a changed step — would not be what the
+suite runs. The suite writes the draft of each flow it is about to run first, as the tab's *Save &
+run* does (§4.3); §10's rerun does the same for the flows it reruns. A draft the engine has not found
+to parse is not written, by §4.3's auto-save rule: its flow runs from the file, and a toast names the
+file. A write that fails stops the suite before it starts, and the toast gives the error.
 
 A filtered set routinely spans a workspace and its collections, which is why the channel takes a
 scope per flow (§11.3): each flow is run against its own, and the suite's directory belongs to the
@@ -827,7 +836,7 @@ all, and nothing else in the app touches a flow's filename.
 action goes (§4.3), and this is the second one; it costs no new affordance on the row and no upstream
 edit, which is the saving that menu was put there for.
 
-The dialog holds 001 §5.2's `meta:` block and the filename, and nothing else:
+The dialog holds 001 §5.2's `meta:` block and the filename, and nothing else, except 001 §12.6's skip:
 
 | Field | Writes |
 |---|---|
@@ -838,8 +847,18 @@ The dialog holds 001 §5.2's `meta:` block and the filename, and nothing else:
 | Tags | `meta.tags`, one comma-separated line — 001 §14.1's `--tags` selects on these |
 | Library | `meta.library` — 001 §12.5's flag, which decides whether a glob run includes it |
 
-**A cleared field is written as an absence.** `description: ''`, `tags: []` and `library: false` all
-mean to the engine what the missing key means, so clearing one deletes it. §4.1c's create form already
+**The skip is not here.** It is set on the *runs* tab of the flow's own settings (005 §6.8), and only
+there, so it has one place in the app. A dialog save leaves `meta.skip:` as the file has it.
+
+**A skip is decided by the suite, not by this tab.** The tab's Run control runs a skipped flow, so an
+author can check whether the reason still holds; the tab's toolbar shows *Skipped in suite runs* and
+the reason, so that run is not mistaken for what CI does with the file. A suite the app runs — §4.1b's
+play button or §10's rerun — skips the flow as `bru flow run` does. Its strip chip (003 §4) reads
+`skipped` with the reason as its tooltip, and §10's rerun leaves it out, because a rerun cannot change
+its outcome.
+
+**A cleared field is written as an absence.** `description: ''`, `tags: []`, `library: false` and an
+unchecked Skip all mean to the engine what the missing key means, so clearing one deletes it. §4.1c's create form already
 writes a new flow that way; the alternative makes edit-and-undo leave a file that no longer matches
 the one it started as.
 
@@ -1076,7 +1095,8 @@ needs decided — the four `meta:` fields, and where the copy goes — and every
 on that form; a second dialog would be this one with a different title. It opens on the source's own
 `meta:`, read from disk with §4.4's read, with the name suffixed `copy` and the file name
 `<kebab>-copy`. `copy` on the end rather than `copy of` in front, so a duplicate sorts beside its
-original in a list §4.1 orders by name. The location offered is the source flow's own directory, and
+original in a list §4.1 orders by name. The form has no Test ID or Skip field, so a copy carries
+neither: it is a new flow, with no case of its own yet and no reason to be skipped. The location offered is the source flow's own directory, and
 Browse still leads anywhere.
 
 **The API spec list is replaced by a line naming what is carried over.** A duplicate binds what its

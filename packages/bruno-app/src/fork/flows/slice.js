@@ -404,6 +404,10 @@ const applySuiteEvent = (state, suiteId, event) => {
     flow.state = 'done';
     // 001 §14.6's outcome, unrenamed — R6 asserts the UI paraphrases none of them.
     flow.outcome = event.outcome;
+    // 001 §12.6's reason, the one thing a skipped chip can say beyond its outcome.
+    if (event.skip) {
+      flow.skip = event.skip;
+    }
   }
 };
 

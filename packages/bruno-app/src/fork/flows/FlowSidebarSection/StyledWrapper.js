@@ -159,6 +159,13 @@ const StyledWrapper = styled.div`
     white-space: nowrap;
   }
 
+  .flow-skip-badge {
+    flex-shrink: 0;
+    margin-left: 0.375rem;
+    font-size: 0.65rem;
+    color: ${(props) => props.theme.colors.text.muted};
+  }
+
   .flow-row.is-dragging {
     opacity: 0.5;
   }

@@ -13,6 +13,7 @@ const {
   listSuites,
   readRun,
   readCapture,
+  readFlowMeta,
   readFlowProperties,
   writeFlowProperties,
   writeNewFlowDocument,
@@ -769,7 +770,7 @@ const cancelRun = ({ runId }) => {
  * numbers whichever host wrote the file. The CLI's `EXIT` is the other copy of this mapping — the
  * two processes share no module, so the invariant is stated in both places and nowhere enforced.
  */
-const SUITE_EXIT = { passed: 0, failed: 1, invalid: 2, cancelled: 4 };
+const SUITE_EXIT = { passed: 0, failed: 1, invalid: 2, cancelled: 4, skipped: 0 };
 
 /**
  * The suite stream, beside the per-flow one rather than inside it.
@@ -793,8 +794,10 @@ const sendSuiteEvent = (win, suiteId, event) => {
  * The text is read here rather than a description asked for, for the CLI reporter's reason: a flow
  * that will not parse still needs a row, and an unreadable file gives the same answer as one
  * declaring no `meta:` at all.
+ *
+ * 001 §12.6's skip comes from the same read, through `readFlowMeta`, the reader the CLI uses too.
  */
-const rosterIdentity = async (file, scope) => {
+const readRosterFlow = async (file, scope) => {
   let source;
   try {
     source = await fs.promises.readFile(file, 'utf8');
@@ -802,7 +805,11 @@ const rosterIdentity = async (file, scope) => {
     // `runFlow` refuses it in a moment and says why; the roster still names the file.
   }
 
-  return flowIdentity(path.resolve(scope.collectionRoot || scope.workspaceRoot), file, source);
+  const { skip } = readFlowMeta(source || '');
+  return {
+    identity: flowIdentity(path.resolve(scope.collectionRoot || scope.workspaceRoot), file, source),
+    ...(skip ? { skip } : {})
+  };
 };
 
 /**
@@ -818,8 +825,18 @@ const rosterIdentity = async (file, scope) => {
  * `suite:flow-start` is sent once the run has an identity rather than before, because the event
  * carries the `runId` a reader would use to open it. A flow refused before `run:start` therefore
  * gets a `suite:flow-end` and no start — it never ran, and 001 §14.6 calls that `invalid`.
+ *
+ * A flow that 001 §12.6's `meta.skip:` parks gets the same lone `suite:flow-end`, with the outcome
+ * `skipped` and its reason. It is decided before the run, and before validation, as the CLI decides
+ * it: a flow is often skipped because it is broken. A single run from the flow's own tab does not
+ * come through here, so it runs the flow and the tab shows the reason (002 §4.4).
  */
-const runSuiteFlow = async (win, suite, { suiteId, entry, params, identity, scope, tiers, overrides, dir }) => {
+const runSuiteFlow = async (win, suite, { suiteId, entry, params, identity, skip, scope, tiers, overrides, dir }) => {
+  if (skip) {
+    sendSuiteEvent(win, suiteId, { type: 'suite:flow-end', entry, outcome: 'skipped', skip });
+    return { ...identity, outcome: 'skipped' };
+  }
+
   let runId;
   let result;
 
@@ -998,7 +1015,7 @@ const startSuite = async (win, { suiteId, scope, flows, tiers, overrides, retryO
         // Per flow rather than per suite: §12.5's params are declared by the flow that consumes them,
         // so a library flow in a rerun is given whatever its own run panel is holding.
         params: flow.params,
-        identity: await rosterIdentity(requireFlowInScope(flow.entry, flowScope), flowScope)
+        ...(await readRosterFlow(requireFlowInScope(flow.entry, flowScope), flowScope))
       };
     })
   );

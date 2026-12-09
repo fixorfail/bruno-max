@@ -30,6 +30,8 @@ export const buildFlowLocators = (page: Page) => {
       row: (relativePath: string) => page.getByTestId(`flow-row-${relativePath}`),
       rowName: (relativePath: string) => page.getByTestId(`flow-row-${relativePath}`).locator('.flow-name'),
       rowRunMark: (relativePath: string) => page.getByTestId(`flow-row-${relativePath}`).locator('.flow-run-mark'),
+      /** 001 §12.6's badge; its title is the skip reason. */
+      skipBadge: (relativePath: string) => page.getByTestId(`flow-skip-${relativePath}`),
       folder: (relativePath: string) => page.getByTestId(`flow-folder-${relativePath}`),
       menuTrigger: (relativePath: string) =>
         page.getByTestId(`flow-row-${relativePath}`).getByTestId('flow-menu-trigger'),
@@ -278,7 +280,13 @@ export const buildFlowLocators = (page: Page) => {
       exportRow: (name: string) => page.getByTestId(`flow-step-export-${name}`),
       /** One of the step's mapping tables — `headers`, `query`, `pathParams`, `outputs`, `shared`, `pre`. */
       table: (field: string) => page.getByTestId(`flow-step-${field}-table`),
-      tableRows: (field: string) => page.getByTestId(`flow-step-${field}-table`).locator('tbody tr')
+      tableRows: (field: string) => page.getByTestId(`flow-step-${field}-table`).locator('tbody tr'),
+      /** 005 §6.8's pane over the flow's own settings, shown while no step is selected. */
+      settings: () => page.getByTestId('flow-settings'),
+      settingsTab: (name: 'defaults' | 'runs' | 'inputs' | 'exports') => page.getByTestId(`flow-settings-tab-${name}`),
+      /** 001 §12.6's skip, on the runs tab — the only control that writes `meta.skip:`. */
+      skip: () => page.getByTestId('flow-config-skip'),
+      skipReason: () => page.getByTestId('flow-config-skip-reason')
     },
 
     /**

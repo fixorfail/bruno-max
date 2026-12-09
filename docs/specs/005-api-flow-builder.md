@@ -537,6 +537,13 @@ since it is the predicate every step that declares none inherits. Plural, and na
 and this strip sits a few pixels from a run selector where *the run* means the one on screen. `redactHeaders` is one comma-separated line, as `meta.tags` is in 002 §4.4's dialog, for
 that field's reason: a row of chips would be a second way to read what the YAML tab shows on one.
 
+**The *runs* tab also holds 001 §12.6's skip**, through §9.1's `meta.skip`, though the skip lives in
+`meta:` rather than `config:`. It decides whether a suite runs the flow at all, so it sits beside what
+every run starts with. This is the only control in the app that writes it; 002 §4.4's dialog does
+not. A checked *Skip* writes nothing until it has a reason, because a skip without one is a schema
+error, and the pane says so under the field. A blank reason is not written. Clearing the box removes
+`skip:`, and `meta:` with it if nothing else is left.
+
 **The flags read *default* · *on* · *off* here, not *inherit*.** A step's silence points at a value
 one level up; a flow's has nothing above it and means 001 §5.2's own default, so the state is named
 for what it does and the default is spelled out beside it — *default — on*. A field cleared unsets
@@ -742,6 +749,7 @@ type FlowEdit =
   | { kind: 'step.move'; id: string; after?: string; before?: string }
   | { kind: 'step.patch'; id: string; patch: StepPatch }
   | { kind: 'config.patch'; patch: ConfigPatch }                                // 001 §5.2's flow-wide block
+  | { kind: 'meta.skip'; reason?: string }       // 001 §12.6's skip; a blank or absent reason removes it
   | { kind: 'api.add'; binding: ApiBindingDraft }
   | { kind: 'api.update'; alias: string; binding: ApiBindingDraft }
   | { kind: 'api.rename'; alias: string; to: string }
@@ -795,6 +803,10 @@ in §5.2's position rather than a refusal — turning the first flag off is the 
 refusing it would mean *open the YAML first* for the one edit the pane exists to make. A block whose
 last key is unset is deleted, because a flow back at its defaults should read as one and a
 `config: {}` left behind says nothing while still having to be explained.
+
+**`meta.skip` writes the reason alone where it can.** Over a `skip:` that is already a mapping it
+changes `reason:` only, so a comment beside it survives. It creates `meta:` after `version:` when the
+flow has none, and removes `meta:` when the skip was its last key, for `config.patch`'s reason.
 
 **`params.define`, `exports.define` and `vars.define` write a block whole, and keep what did not change.** The
 draft is the block: an entry it leaves out is removed, and its order is the block's order — so a
@@ -920,6 +932,7 @@ type FlowEditModel = {
    * default written back out is a decision the author did not make.
    */
   config: Record<string, EditValue>;
+  skip?: { reason: string };   // 001 §12.6's skip, read as every run host reads it; absent when the flow runs
   /** 001 §12.1's params: and exports:, in file order. `opaque` marks an entry §6.8's tables do not edit (§6.4). */
   params: (ParamDraft & { name: string; opaque?: true })[];
   exports: { name: string; source: string; opaque?: true }[];

@@ -340,3 +340,38 @@ describe('--retries and --retry-failed', () => {
     expect(html).not.toContain('class="chip">attempt');
   });
 });
+
+describe('a flow the file skipped', () => {
+  const skipped = {
+    ...suite,
+    flows: [
+      {
+        file: '/repo/flows/vendor.flow.yml',
+        id: 'vendor',
+        name: 'Vendor sync',
+        tags: [],
+        startedAt: '2026-09-01T10:00:00.000Z',
+        finishedAt: '2026-09-01T10:00:00.000Z',
+        durationMs: 0,
+        outcome: 'skipped',
+        skip: { reason: 'Vendor sandbox down <script>alert(3)</script>' },
+        diagnostics: []
+      }
+    ],
+    summary: {
+      flows: { total: 1, passed: 0, failed: 0, cancelled: 0, invalid: 0, skipped: 1 },
+      steps: { total: 0, passed: 0, failed: 0, skipped: 0, cancelled: 0 }
+    },
+    exitCode: 0
+  };
+
+  // 001 §12.6 and §14.8.3: the badge and the reason, escaped like every other string in the page.
+  it('shows a Skipped badge, the escaped reason, and the skipped count', () => {
+    const html = formatHtml(skipped, env);
+
+    expect(html).toContain('class="badge badge-skipped">Skipped');
+    expect(html).toContain('Vendor sandbox down &lt;script&gt;alert(3)&lt;/script&gt;');
+    expect(html).not.toContain('<script>alert(3)</script>');
+    expect(html).toMatch(/<div class="card-value">1<\/div>\s*<div class="card-label">Skipped<\/div>/);
+  });
+});

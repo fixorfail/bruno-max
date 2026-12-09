@@ -22,6 +22,7 @@ const {
   flowSearchTerms,
   flowMatches,
   readFlowSummary,
+  readFlowMeta,
   flowSchema,
   FLOW_VERSIONS,
   CURRENT_FLOW_VERSION,
@@ -50,7 +51,7 @@ const EXIT = { pass: 0, failed: 1, invalid: 2, usage: 3, cancelled: 4 };
 /**
  * A `FlowOutcome`'s code. An interrupted run is neither a passing one nor a failing test, and a
  * flow that never ran is an authoring problem rather than a broken API, so CI can tell all three
- * apart.
+ * apart. A `skipped` flow (§12.6) failed nothing, so it exits 0.
  */
 const exitCodeFor = (outcome) =>
   outcome === 'cancelled'
@@ -60,6 +61,12 @@ const exitCodeFor = (outcome) =>
       : outcome === 'invalid'
         ? EXIT.invalid
         : EXIT.pass;
+
+/**
+ * §14.2's "did not pass": what `--bail` stops on and `--retries` re-runs. A `skipped` flow is not
+ * one, because the file still skips it and a re-run cannot change that (§12.6).
+ */
+const didNotPass = (outcome) => outcome !== 'passed' && outcome !== 'skipped';
 
 const isFlowFile = (file) => file.endsWith('.flow.yml');
 
@@ -250,7 +257,7 @@ const retrySelection = async ({ named, scope, captureRoot, ports }) => {
 
   if (!suite) throw new Error(`no suite to retry in ${forDisplay(captureRoot)}`);
 
-  const retried = suite.flows.filter((entry) => entry.outcome !== 'passed');
+  const retried = suite.flows.filter((entry) => didNotPass(entry.outcome));
   // A flow the roster names that has since been renamed or deleted is skipped rather than fatal:
   // the rest of the retry is still worth running, and re-running a file that is gone is not.
   const onDisk = (entry) => fs.existsSync(entry.file);
@@ -520,6 +527,11 @@ const builder = (yargs) =>
       type: 'number'
     })
     .option('bail', { describe: 'Stop after the first failing flow', type: 'boolean', default: false })
+    .option('run-skipped', {
+      describe: 'Run flows that meta.skip parks, as ordinary flows',
+      type: 'boolean',
+      default: false
+    })
     .option('capture', {
       describe: 'Write .bruno-runs/ artifacts; --no-capture disables them',
       type: 'boolean',
@@ -761,6 +773,18 @@ const handler = async (argv) => {
     const started = suite.flowStarted(identity);
     await dispatcher.onFlowStart(identity);
 
+    /**
+     * §12.6's skip, decided before validation: a flow is often skipped because it is broken, and
+     * validating it first would report it `invalid`. `validate` checks files rather than runs, so
+     * it still validates a skipped flow.
+     */
+    const { skip } = argv.action === 'run' && !argv.runSkipped ? readFlowMeta(readSource(file) || '') : {};
+    if (skip) {
+      reporter.flowSkipped(forDisplay(file), skip.reason);
+      await record(started, { outcome: 'skipped', diagnostics: [], skip });
+      return 'skipped';
+    }
+
     const diagnostics = await validateFlow({ entry: file, scope, ports, params: asPairs(argv.param) });
     reporter.diagnostics(forDisplay(file), diagnostics);
     /**
@@ -901,7 +925,7 @@ const handler = async (argv) => {
         if (index >= roster.length) return;
 
         outcome[index] = await attempt(roster[index]);
-        if (argv.bail && outcome[index] !== 'passed') stop = true;
+        if (argv.bail && didNotPass(outcome[index])) stop = true;
       }
     };
 
@@ -923,7 +947,7 @@ const handler = async (argv) => {
    */
   const retries = argv.action === 'run' ? Math.max(0, argv.retries || 0) : 0;
   for (let pass = 0; pass < retries; pass += 1) {
-    const again = [...outcomes].filter(([, outcome]) => outcome !== 'passed').map(([file]) => file);
+    const again = [...outcomes].filter(([, outcome]) => didNotPass(outcome)).map(([file]) => file);
     if (!again.length) break;
     // The same scheduler, so a retry pass is as parallel as the pass it repeats — and `--bail` has
     // already narrowed `outcomes` to the flows that ran.

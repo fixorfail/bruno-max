@@ -268,6 +268,17 @@ const createReporter = ({
       line();
     },
 
+    /**
+     * 001 §12.6: a flow the suite did not run. The reason is printed whatever the verbosity short
+     * of `--silent`, because it is the only thing a reader of the log can act on.
+     */
+    flowSkipped: (file, reason) => {
+      line();
+      line(paint(1, file));
+      line();
+      line(`  ${paint(90, marks.skipped)} skipped · ${reason}`);
+    },
+
     flowFinished: (result) => {
       // The summary lists steps in declaration order however the live lines interleaved, so
       // anything diffed or archived has a deterministic form.
@@ -361,14 +372,15 @@ const createReporter = ({
      *
      * `kind` is the column §12.5 asks for. A library flow is skipped by a directory run, and a flow
      * silently not running is the thing it exists to prevent — so the ordinary kind is greyed and the
-     * marked rows are what a scan lands on. `file` carries the whole path however short the displayed
+     * marked rows are what a scan lands on. §12.6's skip is marked in the same column for the same
+     * reason: a run with these arguments does not execute that flow either. `file` carries the whole path however short the displayed
      * name came out, which is what keeps the listing from being the only place the answer is.
      */
     listing: (rows) => {
       const names = displayNames(rows.map((row) => row.id));
       const cells = rows.map((row) => ({
         name: names.get(row.id),
-        kind: row.library ? 'library' : 'flow',
+        kind: `${row.library ? 'library' : 'flow'}${row.skip ? ', skipped' : ''}`,
         steps: String(row.steps),
         // A Windows console printing mojibake is worse than a plain character (§14.7).
         tags: row.tags.length ? row.tags.join(', ') : unicode ? '—' : '-',
@@ -387,7 +399,7 @@ const createReporter = ({
       for (const cell of cells) {
         // Padded before it is painted: an escape sequence counts towards a string's length and would
         // put every column after it out by the width of the colour code.
-        const marked = cell.kind === 'library' ? cell.kind.padEnd(kind) : paint(90, cell.kind.padEnd(kind));
+        const marked = cell.kind === 'flow' ? paint(90, cell.kind.padEnd(kind)) : cell.kind.padEnd(kind);
         line(
           `${cell.name.padEnd(name)}  ${marked}  ${cell.steps.padStart(steps)}  ${cell.tags.padEnd(tags)}  `
           + paint(90, cell.file)
@@ -395,10 +407,12 @@ const createReporter = ({
       }
 
       const libraries = rows.filter((row) => row.library).length;
+      const skipped = rows.filter((row) => row.skip).length;
       line();
       line(
         `${rows.length} ${rows.length === 1 ? 'flow' : 'flows'}`
         + (libraries ? ` · ${libraries} ${libraries === 1 ? 'library' : 'libraries'}` : '')
+        + (skipped ? ` · ${skipped} skipped` : '')
       );
     },
 

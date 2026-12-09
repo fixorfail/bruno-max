@@ -187,7 +187,7 @@ describe('bru flow run --retry-failed and --retries', () => {
     // A retry writes its own report, never an edit of the one it re-ran.
     const report = JSON.parse(fs.readFileSync(path.join(root, '.bruno-runs', second.dir, 'report.json'), 'utf8'));
     expect(report.retryOf).toBe(first.dir);
-    expect(report.summary.flows).toEqual({ total: 2, passed: 0, failed: 1, cancelled: 0, invalid: 1, flaky: 0 });
+    expect(report.summary.flows).toEqual({ total: 2, passed: 0, failed: 1, cancelled: 0, invalid: 1, skipped: 0, flaky: 0 });
   }, 60000);
 
   // Nothing is wrong, so nothing is refused: there is simply nothing left to re-run.
@@ -255,7 +255,7 @@ describe('bru flow run --retry-failed and --retries', () => {
 
     const report = JSON.parse(fs.readFileSync(path.join(root, '.bruno-runs', dir, 'report.json'), 'utf8'));
     expect(report.flows).toHaveLength(1);
-    expect(report.summary.flows).toEqual({ total: 1, passed: 1, failed: 0, cancelled: 0, invalid: 0, flaky: 1 });
+    expect(report.summary.flows).toEqual({ total: 1, passed: 1, failed: 0, cancelled: 0, invalid: 0, skipped: 0, flaky: 1 });
   }, 60000);
 
   // A flow that never passes is run the whole way out, and the invocation still fails on it.

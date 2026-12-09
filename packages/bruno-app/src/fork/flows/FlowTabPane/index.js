@@ -583,6 +583,14 @@ const FlowTabPane = ({ tab }) => {
 
         <RunSelector flow={flow} description={description} run={run} />
 
+        {/* 001 §12.6: Run here runs the flow, and a suite skips it. The notice says which, and why,
+            so a run from this tab is not mistaken for what CI does with the file. */}
+        {flow.skip ? (
+          <span className="flow-skip-notice" title={flow.skip.reason} data-testid="flow-skip-notice">
+            Skipped in suite runs: {flow.skip.reason}
+          </span>
+        ) : null}
+
         {/* Beside the control that says which run is on screen. A run recorded before the field
             existed has none, and nothing is drawn: an absent origin is not a run that came from
             here, and naming an environment nobody recorded would be a guess. */}

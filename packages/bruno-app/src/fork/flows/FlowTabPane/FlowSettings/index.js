@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import get from 'lodash/get';
 import CodeEditor from 'components/CodeEditor';
@@ -35,12 +35,16 @@ import VarsSection from './VarsSection';
  * **The flow's interface has one tab for each block** — 001 §12.1's `params:` and `exports:`. The
  * graph shows both blocks as panels, and a click on a panel opens its tab. Thus the caller holds the
  * active tab (`../index.js`).
+ *
+ * **The runs tab also holds 001 §12.6's skip**, though it lives in `meta:` rather than `config:`. It
+ * decides whether a suite runs the flow at all, so it sits beside what every run starts with. This
+ * pane is the only control that writes it, so the skip has one place in the UI.
  */
 
 const TABS = ['defaults', 'runs', 'inputs', 'exports'];
 
 /** The block that each tab writes. The header shows it, as the step editor shows the operation. */
-const HEADINGS = { defaults: 'config:', runs: 'config:', inputs: 'params: · vars:', exports: 'exports:' };
+const HEADINGS = { defaults: 'config:', runs: 'meta.skip: · config:', inputs: 'params: · vars:', exports: 'exports:' };
 
 const RETRY_NUMBERS = [
   { field: 'maxAttempts', label: 'Attempts' },
@@ -102,12 +106,28 @@ const FlowSettings = ({ flow, source, description, height, tab, onSelectTab }) =
   const preferences = useSelector((state) => state.app.preferences);
   const { model, answered } = useEditModel({ flow, source });
   const config = model?.config;
+  /**
+   * A checked box with no reason yet. §12.6 makes a skip without a reason a schema error, so the
+   * box alone writes nothing, and the skip reaches the file with its first reason. The flag stays
+   * set until the box is cleared, so the reason field is not unmounted while that write is in flight.
+   */
+  const [skipPending, setSkipPending] = useState(false);
+  /**
+   * The skip a cleared box removed. The model that drops it arrives a round trip later, so until
+   * then the box reads as cleared. A skip that is written again is a new object and shows.
+   */
+  const [removedSkip, setRemovedSkip] = useState(null);
+  const savedSkip = model?.skip && model.skip !== removedSkip ? model.skip : undefined;
+  const skipped = Boolean(savedSkip) || skipPending;
 
   const edit = (edits) => dispatch(applyFlowEdit(flow, edits));
   const patch = (patchOf) => edit([{ kind: 'config.patch', patch: patchOf }]);
   /** A field emptied is a key removed (§5.2), which is the whole reason `unset` exists beside `set`. */
   const write = (field, value) =>
     patch(value === undefined || value === '' ? { unset: [field] } : { set: { [field]: value } });
+
+  /** A blank or absent reason removes the skip. */
+  const writeSkip = (reason) => edit([{ kind: 'meta.skip', ...(reason ? { reason } : {}) }]);
 
   /**
    * `retry:` is one key holding a mapping, so a field inside it rewrites the whole map — the pane
@@ -182,6 +202,46 @@ const FlowSettings = ({ flow, source, description, height, tab, onSelectTab }) =
 
       {config && tab === 'runs' ? (
         <>
+          <div className="editor-section" data-testid="flow-settings-skip">
+            <div className="editor-section-title">Suite runs</div>
+            <div className="editor-fields">
+              <Field label="Skip" testId="flow-config-skip">
+                <input
+                  type="checkbox"
+                  id="flow-config-skip"
+                  className="cursor-pointer"
+                  checked={skipped}
+                  onChange={(event) => {
+                    setSkipPending(event.target.checked);
+                    if (!event.target.checked && savedSkip) {
+                      setRemovedSkip(savedSkip);
+                      writeSkip();
+                    }
+                  }}
+                  data-testid="flow-config-skip"
+                />
+                <span className="editor-hint">
+                  A suite run, in the app or in `bru flow run`, reports this flow as skipped and does not run it.
+                </span>
+              </Field>
+              {skipped ? (
+                <TextField
+                  label="Skip reason"
+                  testId="flow-config-skip-reason"
+                  placeholder="Vendor sandbox is down, see PAY-123"
+                  value={savedSkip ? savedSkip.reason : ''}
+                  // A blank reason is not written: clearing the reason is not how a skip is removed.
+                  onCommit={(text) => (text.trim() ? writeSkip(text.trim()) : undefined)}
+                />
+              ) : null}
+            </div>
+            {skipPending && !savedSkip ? (
+              <div className="editor-hint" data-testid="flow-config-skip-needs-reason">
+                A skipped flow needs a reason. Nothing is written until it has one.
+              </div>
+            ) : null}
+          </div>
+
           <div className="editor-section" data-testid="flow-settings-runs">
             {/* Plural, and it matters: these are what *every* run of this flow starts with, and the
                 tab strip sits beside a run selector where "the run" means the one on screen. */}

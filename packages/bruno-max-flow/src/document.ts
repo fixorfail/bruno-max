@@ -682,6 +682,22 @@ const normalizeFunctions = (raw: unknown): FunctionLibrary => {
 const declaredText = (value: unknown): string | undefined =>
   value === undefined || value === null ? undefined : String(value).trim() || undefined;
 
+/** §12.6's skip, as a run host reads it before validation. */
+export type FlowSkip = { reason: string };
+
+/**
+ * §12.6's `meta.skip:`, read only where it states a reason.
+ *
+ * A skip with no reason, or in any other shape, is **not** a skip. The schema reports it as an
+ * error (§5.4), so the flow goes to validation and fails there with a message. Reading it as a
+ * skip would park a flow with nothing to say why, which is the one outcome the required reason
+ * exists to prevent.
+ */
+export const declaredSkip = (value: unknown): FlowSkip | undefined => {
+  const reason = asRecord(value).reason;
+  return typeof reason === 'string' && reason.trim() ? { reason: reason.trim() } : undefined;
+};
+
 /** 10 MB, as a byte count. The base64 text of such a body is about 13.4 MB. */
 const DEFAULT_SCRIPT_BYTES_LIMIT = 10 * 1024 * 1024;
 
@@ -761,20 +777,26 @@ const normalizeParams = (raw: unknown): NormalizedFlow['params'] =>
  * a perfectly good flow as unreadable and the host falls back to whatever it does for a broken file.
  *
  * Tolerant by construction: a document that does not parse has no name, which is the same answer as
- * one that declares none, and both are ordinary (002 §6).
+ * one that declares none, and both are ordinary (002 §6). It has no skip either, so a broken file
+ * goes on to validation and is reported `invalid` rather than parked as `skipped`.
+ *
+ * It is also each run host's read of §12.6's skip, for the reason above: the CLI and the app must
+ * agree about which flows a suite runs, and one reader is how they agree.
  */
-export const readFlowMeta = (text: string): { name?: string; library?: boolean } => {
+export const readFlowMeta = (text: string): { name?: string; library?: boolean; skip?: FlowSkip } => {
   const { model, errors } = parseDocument(text);
   if (errors.length) return {};
 
   const meta = asRecord(model.meta);
   const name = meta.name;
+  const skip = declaredSkip(meta.skip);
   return {
     ...(typeof name === 'string' && name.trim() ? { name: name.trim() } : {}),
     // §12.5's flag, and only the flag: `library: true` is what excludes a flow from a glob run, and
     // a host deriving it from the presence of `params:` instead would disagree with the engine about
     // which flows `bru flow run .` executes.
-    ...(meta.library === true ? { library: true } : {})
+    ...(meta.library === true ? { library: true } : {}),
+    ...(skip ? { skip } : {})
   };
 };
 

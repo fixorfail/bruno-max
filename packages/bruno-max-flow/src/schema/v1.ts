@@ -366,7 +366,17 @@ export const V1: JsonSchema = {
         testId: { type: ['string', 'number', 'null'] },
         tags: { type: ['string', 'array'], items: { type: 'string' } },
         /** §12.5: what excludes a flow from a glob run. */
-        library: BOOLEAN
+        library: BOOLEAN,
+        /**
+         * §12.6: a flow parked in `skipped`. The reason is required, so a skip always says why, and a
+         * skip that says nothing fails validation rather than parking the flow quietly.
+         */
+        skip: {
+          type: 'object',
+          properties: { reason: { type: 'string', pattern: '\\S' } },
+          required: ['reason'],
+          additionalProperties: false
+        }
       },
       additionalProperties: false
     },

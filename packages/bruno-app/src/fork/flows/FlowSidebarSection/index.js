@@ -38,6 +38,7 @@ import { usePersistedState } from 'hooks/usePersistedState';
 import { collectionUidForScope } from '../collectionScope';
 import {
   cancelSuiteRun,
+  didNotPass,
   flowsFolderFor,
   listFlowSuites,
   moveFlowEntry,
@@ -665,6 +666,21 @@ const FlowSidebarSection = () => {
    * had just set. Nothing on either surface would say that had happened. Saving or discarding first
    * is a decision only the author can make, so it is the one asked for.
    */
+  /**
+   * §4.1b: a suite saves the open drafts of its flows before it starts. A draft that does not parse
+   * is not saved, so the author is told that its flow runs from the file.
+   */
+  const startSuite = async (action) => {
+    try {
+      const { unsavedDrafts } = await dispatch(action);
+      if (unsavedDrafts.length) {
+        toast(`Not saved, because the draft does not parse: ${unsavedDrafts.join(', ')}. The suite runs the saved file.`);
+      }
+    } catch (error) {
+      toast.error(error?.message || 'An error occurred while starting the suite');
+    }
+  };
+
   const readSavedProperties = async (flow, doing) => {
     const source = sources[flow.pathname];
     if (source && source.content !== source.saved) {
@@ -793,7 +809,7 @@ const FlowSidebarSection = () => {
     // one it replaced.
   }, [dispatch, scopeRoots, suiteRun?.state]);
 
-  const notPassed = newestSuite ? newestSuite.suite.flows.filter((record) => record.outcome !== 'passed') : [];
+  const notPassed = newestSuite ? newestSuite.suite.flows.filter(didNotPass) : [];
 
   const suiteRunning = Boolean(suiteRun && suiteRun.state === 'running');
 
@@ -838,7 +854,7 @@ const FlowSidebarSection = () => {
         label: <span data-testid="flow-rerun-failed">{`Rerun failed flows (${notPassed.length})`}</span>,
         disabled: notPassed.length === 0,
         onClick: () =>
-          dispatch(rerunFailedFlows({ scopeRoot: newestSuite.scopeRoot, suite: newestSuite.suite }))
+          startSuite(rerunFailedFlows({ scopeRoot: newestSuite.scopeRoot, suite: newestSuite.suite }))
       }
     ];
   };
@@ -966,7 +982,7 @@ const FlowSidebarSection = () => {
         <ActionIcon
           label={runLabel()}
           disabled={runnable.length === 0}
-          onClick={() => dispatch(runFlowSelection(runnable, flowsAtOnce))}
+          onClick={() => startSuite(runFlowSelection(runnable, flowsAtOnce))}
           data-testid="flows-header-run"
         >
           <IconPlayerPlay size={14} stroke={1.5} aria-hidden="true" />
@@ -1147,6 +1163,12 @@ const FlowSidebarSection = () => {
     return (
       <DraggableFlowRow key={flow.pathname} {...rowProps} runState={run?.state} onClick={() => openFlow(flow, 'flow')}>
         <span className="flow-name">{flowLabel(flow)}</span>
+        {/* 001 §12.6: a suite skips this flow, so the row says so and the reason is a hover away. */}
+        {flow.skip ? (
+          <span className="flow-skip-badge" title={flow.skip.reason} data-testid={`flow-skip-${relativePath}`}>
+            skipped
+          </span>
+        ) : null}
         <div className="flow-row-actions">
           {/* §4.1: the running indicator stands while the run executes; the pass/fail mark it leaves
               behind is cleared the next time the flow is opened. A run still on the tab from earlier

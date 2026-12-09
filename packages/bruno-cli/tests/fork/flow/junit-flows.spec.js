@@ -430,3 +430,17 @@ describe('the file a runner reruns', () => {
     expect(attributes(xml).file).toBe(outside);
   });
 });
+
+describe('a flow the file skipped', () => {
+  // 001 §12.6: one case per flow, counted as skipped and never as a failure.
+  it('is a skipped case carrying the reason', () => {
+    const xml = format([
+      record({ outcome: 'skipped', result: undefined, durationMs: 0, skip: { reason: 'Vendor sandbox down' } })
+    ]);
+
+    expect(casesOf(xml)[0]).toContain('<skipped message="Vendor sandbox down"/>');
+    expect(propertiesIn(casesOf(xml)[0])).toMatchObject({ status: 'skipped' });
+    expect(suiteAttributes(xml)).toMatchObject({ tests: '1', errors: '0', failures: '0', skipped: '1' });
+    expect(rootAttributes(xml)).toMatchObject({ skipped: '1' });
+  });
+});

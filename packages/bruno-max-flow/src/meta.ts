@@ -21,7 +21,7 @@ import * as path from 'path';
 
 import * as YAML from 'yaml';
 
-import { asRecord, parseDocument } from './document';
+import { asRecord, declaredSkip, parseDocument, type FlowSkip } from './document';
 import { CURRENT_FLOW_VERSION } from './schema';
 import { PARSE_OPTIONS, ensureBlock, isMeaningful } from './serialize';
 import type { FlowIdentity } from './types/reporter';
@@ -176,8 +176,8 @@ export const flowIdentity = (scopeRoot: string, file: string, source?: string): 
 };
 
 /**
- * A flow as a listing shows it — §5.2's identity, plus the two facts a row needs that identity does
- * not carry: §12.5's `library` flag and how many steps the file declares (001 §14.7).
+ * A flow as a listing shows it — §5.2's identity, plus the facts a row needs that identity does not
+ * carry: §12.5's `library` flag, §12.6's skip, and how many steps the file declares (001 §14.7).
  *
  * **Here rather than at the host, because the host must not parse `.flow.yml`.** §5.1 buys one
  * parser by making flows YAML-only, and `bru flow list` reading the format itself would be the
@@ -195,16 +195,19 @@ export const readFlowSummary = (
   scopeRoot: string,
   file: string,
   source?: string
-): FlowIdentity & { library: boolean; steps: number } => {
+): FlowIdentity & { library: boolean; steps: number; skip?: FlowSkip } => {
   // The engine's own reader, so §5.4's local tags are values rather than errors and a document with
   // errors yields `{}` — the same tolerance every other host-facing read in the package has.
   const { model } = parseDocument(source === undefined ? '' : source);
+  const skip = declaredSkip(asRecord(model.meta).skip);
 
   return {
     ...flowIdentity(scopeRoot, file, source),
     // `document.ts`'s reading of the flag and nothing looser: a listing that called a flow a library
     // on some other evidence would disagree with the run about which flows a directory selects.
     library: asRecord(model.meta).library === true,
-    steps: Array.isArray(model.steps) ? model.steps.length : 0
+    steps: Array.isArray(model.steps) ? model.steps.length : 0,
+    // §12.6: a listing answers what a run would do, and a run skips this flow and says why.
+    ...(skip ? { skip } : {})
   };
 };

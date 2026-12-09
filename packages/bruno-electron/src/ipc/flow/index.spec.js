@@ -1362,6 +1362,41 @@ describe('a suite of flows', () => {
     expect(manifestIn(dir).exitCode).toBe(2);
   });
 
+  /**
+   * 001 §12.6: a flow the file parks is decided before the run, so it gets a lone `suite:flow-end`
+   * carrying its reason, and the suite still exits 0.
+   */
+  it('skips a flow its meta.skip parks, without running it', async () => {
+    fs.writeFileSync(
+      checkout,
+      'version: 1\nmeta:\n  name: Checkout\n  skip:\n    reason: Vendor sandbox down\n\nsteps: []\n',
+      'utf8'
+    );
+    runFlow.mockImplementationOnce(finishedRun('run-b', 'passed', '/runs/b'));
+    const { win, ended } = windowWatchingForTheEnd();
+
+    const { dir } = await startSuite(win, request());
+    await ended;
+
+    expect(runFlow.mock.calls.map(([options]) => options.entry)).toEqual([refund]);
+    const events = suiteEventsOf(win);
+    expect(events.map((event) => event.type)).toEqual([
+      'suite:start',
+      'suite:flow-end',
+      'suite:flow-start',
+      'suite:flow-end',
+      'suite:end'
+    ]);
+    expect(events[1]).toEqual({
+      type: 'suite:flow-end',
+      entry: checkout,
+      outcome: 'skipped',
+      skip: { reason: 'Vendor sandbox down' }
+    });
+    expect(manifestIn(dir).flows.map((flow) => flow.outcome)).toEqual(['skipped', 'passed']);
+    expect(manifestIn(dir).exitCode).toBe(0);
+  });
+
   describe('cancelled mid-suite', () => {
     const cancelDuring = async () => {
       runFlow.mockImplementationOnce(runUntilCancelled('run-a', '/runs/a'));

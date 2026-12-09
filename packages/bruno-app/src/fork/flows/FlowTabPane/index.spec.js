@@ -1414,6 +1414,78 @@ describe('the flow\'s own settings (005 §6.8)', () => {
     expect(applied(invoke)).toEqual([[{ kind: 'config.patch', patch: { set: { retry: { maxAttempts: 3, delay: 2000 } } } }]]);
   });
 
+  /** 001 §12.6's skip, which lives in `meta:` and is written only from this pane. */
+  describe('the skip', () => {
+    const withSkip = (skip) => {
+      const options = withConfig();
+      const editModel = options.editModel;
+      return { ...options, editModel: () => ({ ...editModel(), ...(skip ? { skip } : {}) }) };
+    };
+
+    it('opens on the skip and reason the flow declares', async () => {
+      await renderPane([], undefined, withSkip({ reason: 'Vendor sandbox down' }));
+
+      fireEvent.click(screen.getByTestId('flow-settings-tab-runs'));
+      expect(screen.getByTestId('flow-config-skip')).toBeChecked();
+      expect(screen.getByTestId('flow-config-skip-reason')).toHaveValue('Vendor sandbox down');
+    });
+
+    it('shows no reason field while the flow runs', async () => {
+      await renderPane([], undefined, withSkip());
+
+      fireEvent.click(screen.getByTestId('flow-settings-tab-runs'));
+      expect(screen.getByTestId('flow-config-skip')).not.toBeChecked();
+      expect(screen.queryByTestId('flow-config-skip-reason')).not.toBeInTheDocument();
+    });
+
+    // A skip with no reason is a schema error, so the box alone writes nothing.
+    it('writes the skip with its first reason, trimmed, and not before', async () => {
+      const { invoke } = await renderPane([], undefined, withSkip());
+
+      fireEvent.click(screen.getByTestId('flow-settings-tab-runs'));
+      fireEvent.click(screen.getByTestId('flow-config-skip'));
+      expect(screen.getByTestId('flow-config-skip-needs-reason')).toBeInTheDocument();
+      expect(applied(invoke)).toEqual([]);
+
+      const field = screen.getByTestId('flow-config-skip-reason');
+      fireEvent.change(field, { target: { value: '   ' } });
+      await act(async () => {
+        fireEvent.blur(field);
+      });
+      expect(applied(invoke)).toEqual([]);
+
+      fireEvent.change(field, { target: { value: '  Down, see PAY-123 ' } });
+      await act(async () => {
+        fireEvent.blur(field);
+      });
+      expect(applied(invoke)).toEqual([[{ kind: 'meta.skip', reason: 'Down, see PAY-123' }]]);
+    });
+
+    it('removes the skip when the box is cleared', async () => {
+      const { invoke } = await renderPane([], undefined, withSkip({ reason: 'Vendor sandbox down' }));
+
+      fireEvent.click(screen.getByTestId('flow-settings-tab-runs'));
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('flow-config-skip'));
+      });
+
+      expect(applied(invoke)).toEqual([[{ kind: 'meta.skip' }]]);
+      // Cleared at once, not when the model without the skip comes back.
+      expect(screen.getByTestId('flow-config-skip')).not.toBeChecked();
+    });
+
+    it('writes nothing when a box checked without a reason is cleared', async () => {
+      const { invoke } = await renderPane([], undefined, withSkip());
+
+      fireEvent.click(screen.getByTestId('flow-settings-tab-runs'));
+      fireEvent.click(screen.getByTestId('flow-config-skip'));
+      fireEvent.click(screen.getByTestId('flow-config-skip'));
+
+      expect(screen.queryByTestId('flow-config-skip-reason')).not.toBeInTheDocument();
+      expect(applied(invoke)).toEqual([]);
+    });
+  });
+
   it('opens from the drawing\'s background, which is what clearing the selection is for', async () => {
     const { store } = await renderPane([], undefined, withConfig());
 

@@ -30,7 +30,13 @@ const forDisplay = (file, cwd) => {
 
 const duration = (ms) => (ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${Math.round(ms)}ms`);
 
-const FLOW_OUTCOME_LABEL = { passed: 'Passed', failed: 'Failed', cancelled: 'Cancelled', invalid: 'Invalid' };
+const FLOW_OUTCOME_LABEL = {
+  passed: 'Passed',
+  failed: 'Failed',
+  cancelled: 'Cancelled',
+  invalid: 'Invalid',
+  skipped: 'Skipped'
+};
 const STEP_STATUS_LABEL = { success: 'Success', failed: 'Failed', skipped: 'Skipped', cancelled: 'Cancelled' };
 
 const renderChips = (tags) =>
@@ -184,6 +190,7 @@ const renderFlow = (flow, env) => `
       ${renderChips(flow.tags)}
       ${renderOrigin(flow.result?.origin)}
     </div>
+    ${flow.skip ? `<p class="flow-skip-reason">${escapeHtml(flow.skip.reason)}</p>` : ''}
     ${renderDiagnostics(flow.diagnostics)}
     ${flow.result ? flow.result.iterations.map(renderIteration).join('') : ''}
   </section>`;
@@ -204,6 +211,7 @@ const renderSummary = (summary) => `
         ${renderSummaryCard('Failed', summary.flows.failed, 'card-failed')}
         ${renderSummaryCard('Cancelled', summary.flows.cancelled, 'card-cancelled')}
         ${renderSummaryCard('Invalid', summary.flows.invalid, 'card-invalid')}
+        ${renderSummaryCard('Skipped', summary.flows.skipped, 'card-skipped')}
       </div>
     </div>
     <div class="summary-group">
@@ -277,6 +285,7 @@ const STYLE = `
     .flow { border: 1px solid var(--border); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
     .flow h3 { margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
     .flow-meta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+    .flow-skip-reason { color: var(--skipped); margin: 0 0 8px; }
     .chips { display: flex; gap: 4px; flex-wrap: wrap; }
     .chip { background: var(--chip-bg); border-radius: 999px; padding: 2px 10px; font-size: 12px; }
     .badge { display: inline-block; border-radius: 999px; padding: 1px 10px; font-size: 12px; font-weight: 600; }

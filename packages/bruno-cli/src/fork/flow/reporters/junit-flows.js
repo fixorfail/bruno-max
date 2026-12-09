@@ -123,6 +123,12 @@ const testcaseFor = (record, cwd) => {
   const note = flakyNote(record);
   if (note) testcase['system-out'] = clean(note);
 
+  // 001 §12.6: the file parked this flow, so the case is not run rather than passed or failed.
+  if (record.outcome === 'skipped') {
+    testcase.skipped = { '@message': clean(record.skip.reason) };
+    return { testcase, counted: 'skipped' };
+  }
+
   if (!record.result) {
     Object.assign(testcase, outcomeElement('error', diagnosticsError(record.diagnostics || [])));
     return { testcase, counted: 'errors' };

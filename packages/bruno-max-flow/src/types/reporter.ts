@@ -11,11 +11,13 @@
  * redacted by construction: §14.4's masking happens before either is emitted, so there is no path
  * from a reporter to a capture or a `MaterializedRequest`.
  */
+import type { FlowSkip } from '../document';
 import type { Diagnostic, FlowEvent, RunResult, RunSummary } from './result';
 
 /** Why a flow in the selection ended the way it did. `invalid` = it never ran (validation error, or
- *  `runFlow` refused it — a missing required param); the diagnostics say which. */
-export type FlowOutcome = 'passed' | 'failed' | 'cancelled' | 'invalid';
+ *  `runFlow` refused it — a missing required param); the diagnostics say which. `skipped` = it never
+ *  ran because its `meta.skip:` parked it (§12.6); `FlowRunRecord.skip` says why. */
+export type FlowOutcome = 'passed' | 'failed' | 'cancelled' | 'invalid' | 'skipped';
 
 export type FlowIdentity = {
   /** Absolute path of the .flow.yml. */
@@ -39,6 +41,8 @@ export type FlowRunRecord = FlowIdentity & {
   result?: RunResult;
   /** Pre-run validation diagnostics, plus a `run-refused` error when `runFlow` rejected. */
   diagnostics: Diagnostic[];
+  /** §12.6's skip, present only beside `outcome: 'skipped'`. */
+  skip?: FlowSkip;
   /**
    * Which attempt this record is of — 1 unless `--retries` re-ran the flow. Absent for 1, so a
    * report of an invocation that never retried carries no attempt numbers at all.
@@ -58,10 +62,18 @@ export type FlowRunRecord = FlowIdentity & {
 
 export type SuiteSummary = {
   /**
-   * `flaky` is counted **beside** `passed`, not instead of it: a flaky flow passed, and the four
+   * `flaky` is counted **beside** `passed`, not instead of it: a flaky flow passed, and the five
    * outcome counts still have to add up to `total` for a report to be readable as one.
    */
-  flows: { total: number; passed: number; failed: number; cancelled: number; invalid: number; flaky: number };
+  flows: {
+    total: number;
+    passed: number;
+    failed: number;
+    cancelled: number;
+    invalid: number;
+    skipped: number;
+    flaky: number;
+  };
   /** Every flow's `result.summary`, summed. */
   steps: RunSummary;
 };

@@ -16,7 +16,7 @@
  */
 import * as YAML from 'yaml';
 
-import { OPERATORS, asRecord, parseDocument, type Position } from './document';
+import { OPERATORS, asRecord, declaredSkip, parseDocument, type FlowSkip, type Position } from './document';
 import { UNARY_OPERATORS } from './expression';
 import { checkDocumentSchema } from './schema';
 import {
@@ -100,6 +100,11 @@ export type FlowEdit
     | { kind: 'step.patch'; id: string; patch: StepPatch }
     /** 001 §5.2's flow-wide block. The one edit that addresses the flow rather than a thing in it. */
     | { kind: 'config.patch'; patch: ConfigPatch }
+    /**
+     * 001 §12.6's `meta.skip:`. A reason parks the flow in suite runs; a blank or absent reason
+     * removes the skip, because a skip that states no reason is a schema error.
+     */
+    | { kind: 'meta.skip'; reason?: string }
     | { kind: 'api.add'; binding: ApiBindingDraft }
     | { kind: 'api.update'; alias: string; binding: ApiBindingDraft }
     | { kind: 'api.rename'; alias: string; to: string }
@@ -177,6 +182,8 @@ export type FlowEditModel = {
    * shows *what the file says*, and the default is what it says by saying nothing.
    */
   config: Record<string, EditValue>;
+  /** 001 §12.6's skip, read as every run host reads it. Absent when the flow runs. */
+  skip?: FlowSkip;
   /** Names the editor offers in selects — what the flow itself declares (001 §6.4). */
   authProfiles: string[];
   /** 001 §8.6's `functions.use:` entries as written, in order — the shared scripts the flow draws on. */
@@ -1056,6 +1063,29 @@ const defineVars = (document: YAML.Document, vars: Record<string, EditValue>) =>
     (value) => value
   );
 
+/**
+ * 001 §12.6's skip. Only `reason` is written where `meta.skip` is already a mapping, so a comment
+ * beside it survives. A skip in any other shape is a schema error, and the new mapping replaces it.
+ *
+ * Removing the last key of `meta:` removes the block, as `config.patch` does for `config:`.
+ */
+const writeSkip = (document: YAML.Document, reason: string | undefined) => {
+  const text = typeof reason === 'string' ? reason.trim() : '';
+  const meta = document.getIn(['meta']);
+
+  if (!text) {
+    if (!YAML.isMap(meta)) return undefined;
+    meta.delete('skip');
+    if (!meta.items.length) document.delete('meta');
+    return undefined;
+  }
+
+  if (!YAML.isMap(meta)) ensureBlock(document, 'meta', {}, rootKeysBefore('meta'));
+  if (YAML.isMap(document.getIn(['meta', 'skip']))) document.setIn(['meta', 'skip', 'reason'], text);
+  else document.setIn(['meta', 'skip'], { reason: text });
+  return undefined;
+};
+
 const applyEdit = (document: YAML.Document, edit: FlowEdit, inserted: string[]): FlowEditResult | undefined => {
   switch (edit.kind) {
     case 'step.insert': return insertStep(document, edit, inserted);
@@ -1065,6 +1095,7 @@ const applyEdit = (document: YAML.Document, edit: FlowEdit, inserted: string[]):
     case 'step.move': return moveStep(document, edit);
     case 'step.patch': return patchStep(document, edit.id, edit.patch);
     case 'config.patch': return patchConfig(document, edit.patch);
+    case 'meta.skip': return writeSkip(document, edit.reason);
     case 'api.add': return addApi(document, edit.binding);
     case 'api.update': return updateApi(document, edit.alias, edit.binding);
     case 'api.rename': return renameApi(document, edit.alias, edit.to);
@@ -1275,6 +1306,7 @@ export const readFlowEditModel = (text: string): FlowEditModel | undefined => {
   // mistaken for a field. Keys still come off the nodes below, so what a step *declares* is what the
   // editor sees — a key reached only through `<<:` belongs to the anchor, not to this step.
   const model = asRecord(document.toJS());
+  const skip = declaredSkip(asRecord(model.meta).skip);
   const declaredSteps = Array.isArray(model.steps) ? model.steps : [];
   const seq = stepsOf(document);
 
@@ -1328,6 +1360,7 @@ export const readFlowEditModel = (text: string): FlowEditModel | undefined => {
         .map(([name, source]) => [name, String(source)])
     ),
     config: asRecord(model.config) as Record<string, EditValue>,
+    ...(skip ? { skip } : {}),
     params: entriesOf(document, 'params').map(([name, node]) => paramOf(name, node, asRecord(model.params)[name])),
     exports: entriesOf(document, 'exports').map(([name, node]) => {
       const source = asRecord(model.exports)[name];
