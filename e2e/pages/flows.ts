@@ -178,6 +178,11 @@ export const buildFlowLocators = (page: Page) => {
       attempt: () => page.getByTestId('flow-step-attempt'),
       tab: (name: 'request' | 'response' | 'assertions' | 'validation') => page.getByTestId(`flow-step-tab-${name}`),
       body: (side: 'request' | 'response') => page.getByTestId(`flow-step-body-${side}`),
+      /** The wide view of both bodies, which a body's own expand control opens over the tab. */
+      expandBody: (side: 'request' | 'response') => page.getByTestId(`flow-step-body-expand-${side}`),
+      wideView: () => page.getByTestId('flow-body-view'),
+      wideViewPane: (side: 'request' | 'response') => page.getByTestId(`flow-body-view-pane-${side}`),
+      wideViewShow: (view: 'request' | 'response' | 'both') => page.getByTestId(`flow-body-view-show-${view}`),
       expandSubflow: () => page.getByTestId('flow-step-expand-subflow'),
       empty: () => detail.locator('.detail-empty'),
       /** What the body area says in place of a capture — §9's five different absences. */
@@ -526,6 +531,10 @@ export const addLibraryAfter = async (page: Page, after: string | undefined, fil
 export const connectSteps = async (page: Page, from: string, to: string) => {
   await test.step(`Connect ${from} → ${to}`, async () => {
     const flows = buildFlowLocators(page);
+    // The graph scrolls inside the room the inspector leaves it, and a pointer drag only lands on a
+    // port that is on screen. The scroll is the smallest that shows the target, so a source a rank
+    // or two back stays in view — Playwright's own scroll centres the element instead.
+    await flows.designer.portIn(to).evaluate((port) => port.scrollIntoView({ block: 'nearest', inline: 'nearest' }));
     const source = await flows.designer.portOut(from).boundingBox();
     const target = await flows.designer.portIn(to).boundingBox();
     if (!source || !target) {

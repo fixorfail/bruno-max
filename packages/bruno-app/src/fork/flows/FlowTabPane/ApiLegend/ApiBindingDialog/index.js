@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import Modal from 'components/Modal';
+import FlowDialogScope from '../../../FlowDialogScope';
 import { matchLoadedApiSpecs } from 'utils/api-specs/matchLoadedApiSpecs';
 import { aliasFor, uniqueAlias } from '../../../CreateFlow/flowDocument';
 
@@ -106,168 +107,170 @@ const ApiBindingDialog = ({ binding, taken, authProfiles, onSubmit, onClose }) =
   };
 
   return (
-    <Modal
-      size="md"
-      title={editing ? `Edit binding ${binding.alias}` : 'Bind an API'}
-      confirmText={editing ? 'Save' : 'Add'}
-      handleConfirm={submit}
-      handleCancel={onClose}
-      confirmDisabled={Boolean(aliasError || colorError || sourceError || rateError)}
-      dataTestId="flow-api-dialog"
-    >
-      <form className="bruno-form" onSubmit={(event) => event.preventDefault()}>
-        <label htmlFor="flow-api-source" className="block font-semibold">
-          Document
-        </label>
-        <select
-          id="flow-api-source"
-          className="block textbox mt-2 w-full"
-          value={specUid}
-          onChange={(event) => chooseSpec(event.target.value)}
-          data-testid="flow-api-source"
-        >
-          <option value="">{editing ? `keep ${binding.source}` : apiSpecs.length ? '— choose a document —' : 'No API Specs are open in this workspace'}</option>
-          {apiSpecs.map((entry) => (
-            <option key={entry.uid} value={entry.uid}>
-              {entry.name || entry.filename}
-            </option>
-          ))}
-        </select>
-        {sourceError ? <div className="text-red-500">{sourceError}</div> : null}
-
-        <label htmlFor="flow-api-alias" className="block font-semibold mt-3">
-          Alias
-        </label>
-        <input
-          id="flow-api-alias"
-          type="text"
-          className="block textbox mt-2 w-full"
-          autoComplete="off"
-          spellCheck="false"
-          value={alias}
-          onChange={(event) => {
-            setAlias(event.target.value);
-            setAliasTouched(true);
-          }}
-          data-testid="flow-api-alias"
-        />
-        {aliasError && alias ? <div className="text-red-500">{aliasError}</div> : null}
-
-        <label htmlFor="flow-api-baseUrl" className="block font-semibold mt-3">
-          Base URL
-        </label>
-        <input
-          id="flow-api-baseUrl"
-          type="text"
-          className="block textbox mt-2 w-full"
-          autoComplete="off"
-          spellCheck="false"
-          placeholder="optional — overrides config.baseUrl for this API"
-          value={baseUrl}
-          onChange={(event) => setBaseUrl(event.target.value)}
-          data-testid="flow-api-baseUrl"
-        />
-
-        <label htmlFor="flow-api-auth" className="block font-semibold mt-3">
-          Auth profile
-        </label>
-        <input
-          id="flow-api-auth"
-          type="text"
-          className="block textbox mt-2 w-full"
-          autoComplete="off"
-          spellCheck="false"
-          list="flow-api-auth-profiles"
-          placeholder="optional — a name under authProfiles:"
-          value={auth}
-          onChange={(event) => setAuth(event.target.value)}
-          data-testid="flow-api-auth"
-        />
-        <datalist id="flow-api-auth-profiles">
-          {(authProfiles || []).map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-
-        <label htmlFor="flow-api-color" className="block font-semibold mt-3">
-          Colour
-        </label>
-        <input
-          id="flow-api-color"
-          type="text"
-          className="block textbox mt-2 w-full"
-          autoComplete="off"
-          spellCheck="false"
-          placeholder="optional — #8ab4f8, how the graph marks this API"
-          value={color}
-          onChange={(event) => setColor(event.target.value)}
-          data-testid="flow-api-color"
-        />
-        {colorError ? <div className="text-red-500">{colorError}</div> : null}
-
-        {/* 004 §5: how fast this flow is willing to call the API. `requests` is the only one an
-            author must write — `per` defaults to a second and `burst` to strict even spacing. */}
-        <label htmlFor="flow-api-rate-requests" className="block font-semibold mt-3">
-          Rate limit
-        </label>
-        <div className="flex gap-2 mt-2">
-          <input
-            id="flow-api-rate-requests"
-            type="number"
-            min="1"
-            className="block textbox w-full"
-            autoComplete="off"
-            placeholder="optional — requests"
-            value={requests}
-            onChange={(event) => setRequests(event.target.value)}
-            data-testid="flow-api-rate-requests"
-          />
+    <FlowDialogScope>
+      <Modal
+        size="md"
+        title={editing ? `Edit binding ${binding.alias}` : 'Bind an API'}
+        confirmText={editing ? 'Save' : 'Add'}
+        handleConfirm={submit}
+        handleCancel={onClose}
+        confirmDisabled={Boolean(aliasError || colorError || sourceError || rateError)}
+        dataTestId="flow-api-dialog"
+      >
+        <form className="bruno-form" onSubmit={(event) => event.preventDefault()}>
+          <label htmlFor="flow-api-source" className="block font-semibold">
+            Document
+          </label>
           <select
-            className="block textbox w-full"
-            aria-label="per"
-            value={per}
-            onChange={(event) => setPer(event.target.value)}
-            data-testid="flow-api-rate-per"
+            id="flow-api-source"
+            className="block textbox mt-2 w-full"
+            value={specUid}
+            onChange={(event) => chooseSpec(event.target.value)}
+            data-testid="flow-api-source"
           >
-            <option value="second">per second</option>
-            <option value="minute">per minute</option>
-            <option value="hour">per hour</option>
+            <option value="">{editing ? `keep ${binding.source}` : apiSpecs.length ? '— choose a document —' : 'No API Specs are open in this workspace'}</option>
+            {apiSpecs.map((entry) => (
+              <option key={entry.uid} value={entry.uid}>
+                {entry.name || entry.filename}
+              </option>
+            ))}
           </select>
-          <input
-            type="number"
-            min="1"
-            className="block textbox w-full"
-            autoComplete="off"
-            aria-label="burst"
-            placeholder="burst — default 1"
-            value={burst}
-            onChange={(event) => setBurst(event.target.value)}
-            data-testid="flow-api-rate-burst"
-          />
-        </div>
-        {rateError ? <div className="text-red-500">{rateError}</div> : null}
+          {sourceError ? <div className="text-red-500">{sourceError}</div> : null}
 
-        {/* 001 §10.1: whether a null where this document declares a typed field fails the check. On
-            the binding because it is a property of the document, not of this flow — and three-state
-            rather than a tick because a connector file may declare it for the whole scope (§8.5):
-            saying nothing here takes that, and the other two say it for this flow whatever the
-            scope decided. */}
-        <label htmlFor="flow-api-strictNulls" className="block font-semibold mt-3">
-          Nulls the document does not declare
-        </label>
-        <select
-          id="flow-api-strictNulls"
-          className="block textbox mt-2 w-full"
-          value={strictNulls}
-          onChange={(event) => setStrictNulls(event.target.value)}
-          data-testid="flow-api-strictNulls"
-        >
-          <option value="default">default — the connector file&apos;s answer, or strict</option>
-          <option value="on">strict — a null fails the response check</option>
-          <option value="off">tolerated — this API sends nulls the spec does not declare</option>
-        </select>
-      </form>
-    </Modal>
+          <label htmlFor="flow-api-alias" className="block font-semibold mt-3">
+            Alias
+          </label>
+          <input
+            id="flow-api-alias"
+            type="text"
+            className="block textbox mt-2 w-full"
+            autoComplete="off"
+            spellCheck="false"
+            value={alias}
+            onChange={(event) => {
+              setAlias(event.target.value);
+              setAliasTouched(true);
+            }}
+            data-testid="flow-api-alias"
+          />
+          {aliasError && alias ? <div className="text-red-500">{aliasError}</div> : null}
+
+          <label htmlFor="flow-api-baseUrl" className="block font-semibold mt-3">
+            Base URL
+          </label>
+          <input
+            id="flow-api-baseUrl"
+            type="text"
+            className="block textbox mt-2 w-full"
+            autoComplete="off"
+            spellCheck="false"
+            placeholder="optional — overrides config.baseUrl for this API"
+            value={baseUrl}
+            onChange={(event) => setBaseUrl(event.target.value)}
+            data-testid="flow-api-baseUrl"
+          />
+
+          <label htmlFor="flow-api-auth" className="block font-semibold mt-3">
+            Auth profile
+          </label>
+          <input
+            id="flow-api-auth"
+            type="text"
+            className="block textbox mt-2 w-full"
+            autoComplete="off"
+            spellCheck="false"
+            list="flow-api-auth-profiles"
+            placeholder="optional — a name under authProfiles:"
+            value={auth}
+            onChange={(event) => setAuth(event.target.value)}
+            data-testid="flow-api-auth"
+          />
+          <datalist id="flow-api-auth-profiles">
+            {(authProfiles || []).map((name) => (
+              <option key={name} value={name} />
+            ))}
+          </datalist>
+
+          <label htmlFor="flow-api-color" className="block font-semibold mt-3">
+            Colour
+          </label>
+          <input
+            id="flow-api-color"
+            type="text"
+            className="block textbox mt-2 w-full"
+            autoComplete="off"
+            spellCheck="false"
+            placeholder="optional — #8ab4f8, how the graph marks this API"
+            value={color}
+            onChange={(event) => setColor(event.target.value)}
+            data-testid="flow-api-color"
+          />
+          {colorError ? <div className="text-red-500">{colorError}</div> : null}
+
+          {/* 004 §5: how fast this flow is willing to call the API. `requests` is the only one an
+              author must write — `per` defaults to a second and `burst` to strict even spacing. */}
+          <label htmlFor="flow-api-rate-requests" className="block font-semibold mt-3">
+            Rate limit
+          </label>
+          <div className="flex gap-2 mt-2">
+            <input
+              id="flow-api-rate-requests"
+              type="number"
+              min="1"
+              className="block textbox w-full"
+              autoComplete="off"
+              placeholder="optional — requests"
+              value={requests}
+              onChange={(event) => setRequests(event.target.value)}
+              data-testid="flow-api-rate-requests"
+            />
+            <select
+              className="block textbox w-full"
+              aria-label="per"
+              value={per}
+              onChange={(event) => setPer(event.target.value)}
+              data-testid="flow-api-rate-per"
+            >
+              <option value="second">per second</option>
+              <option value="minute">per minute</option>
+              <option value="hour">per hour</option>
+            </select>
+            <input
+              type="number"
+              min="1"
+              className="block textbox w-full"
+              autoComplete="off"
+              aria-label="burst"
+              placeholder="burst — default 1"
+              value={burst}
+              onChange={(event) => setBurst(event.target.value)}
+              data-testid="flow-api-rate-burst"
+            />
+          </div>
+          {rateError ? <div className="text-red-500">{rateError}</div> : null}
+
+          {/* 001 §10.1: whether a null where this document declares a typed field fails the check. On
+              the binding because it is a property of the document, not of this flow — and three-state
+              rather than a tick because a connector file may declare it for the whole scope (§8.5):
+              saying nothing here takes that, and the other two say it for this flow whatever the
+              scope decided. */}
+          <label htmlFor="flow-api-strictNulls" className="block font-semibold mt-3">
+            Nulls the document does not declare
+          </label>
+          <select
+            id="flow-api-strictNulls"
+            className="block textbox mt-2 w-full"
+            value={strictNulls}
+            onChange={(event) => setStrictNulls(event.target.value)}
+            data-testid="flow-api-strictNulls"
+          >
+            <option value="default">default — the connector file&apos;s answer, or strict</option>
+            <option value="on">strict — a null fails the response check</option>
+            <option value="off">tolerated — this API sends nulls the spec does not declare</option>
+          </select>
+        </form>
+      </Modal>
+    </FlowDialogScope>
   );
 };
 

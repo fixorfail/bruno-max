@@ -1,12 +1,13 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import get from 'lodash/get';
-import { IconLoader2 } from '@tabler/icons';
+import { IconArrowsDiagonal, IconLoader2 } from '@tabler/icons';
 import CodeEditor from 'components/CodeEditor';
 import { useTheme } from 'providers/Theme';
 import { safeParseJSON, safeStringifyJSON } from 'utils/common';
 import { getCodeMirrorModeBasedOnContentType } from 'utils/common/codemirror';
 import { readStepCapture } from '../../actions';
+import BodyView from './BodyView';
 import StyledWrapper from './StyledWrapper';
 
 /**
@@ -174,7 +175,24 @@ const MIN_BODY_HEIGHT = 96;
 /** The editor's own padding and border, which the sizer does not carry. */
 const BODY_CHROME = 8;
 
-const Body = ({ body, side }) => {
+/**
+ * A text body as it is drawn and as it is copied: JSON is usually one line on the wire, and it is
+ * read indented. A body captured by reference has no text.
+ */
+const bodyText = (body) => {
+  if (body?.kind !== 'text') {
+    return undefined;
+  }
+  const mode = getCodeMirrorModeBasedOnContentType(String(body.contentType || '').toLowerCase());
+  const pretty = mode === 'application/ld+json' ? safeStringifyJSON(safeParseJSON(body.text), true) : body.text;
+  return typeof pretty === 'string' ? pretty : body.text;
+};
+
+/**
+ * `fill` is the wide view's body: it takes the height of the pane it is in rather than its content's,
+ * because that pane is the scroller there. `onExpand` is the inspector's way into that view.
+ */
+const Body = ({ body, side, fill, wrap, onExpand }) => {
   const { displayedTheme } = useTheme();
   const preferences = useSelector((state) => state.app.preferences);
   const [height, setHeight] = useState(MIN_BODY_HEIGHT);
@@ -232,18 +250,34 @@ const Body = ({ body, side }) => {
   }
 
   const mode = getCodeMirrorModeBasedOnContentType(String(body.contentType || '').toLowerCase());
-  const isJson = mode === 'application/ld+json';
-  // A captured body is whatever went over the wire, which for JSON is usually one line.
-  const value = isJson ? safeStringifyJSON(safeParseJSON(body.text), true) : body.text;
 
   return (
-    <div className="detail-body" ref={measure} style={{ height }} data-testid={`flow-step-body-${side}`}>
+    <div
+      className="detail-body"
+      ref={fill ? undefined : measure}
+      style={fill ? undefined : { height }}
+      data-testid={fill ? `flow-body-view-body-${side}` : `flow-step-body-${side}`}
+    >
+      {/* Inside the box it opens, so the body stays the last thing in its tab (§9). */}
+      {onExpand ? (
+        <button
+          type="button"
+          className="flow-icon-button detail-body-expand"
+          aria-label={`Open the ${side} body in the wide view`}
+          title="Open in the wide view"
+          onClick={onExpand}
+          data-testid={`flow-step-body-expand-${side}`}
+        >
+          <IconArrowsDiagonal size={14} strokeWidth={1.5} />
+        </button>
+      ) : null}
       <CodeEditor
         theme={displayedTheme}
         font={get(preferences, 'font.codeFont', 'default')}
         fontSize={get(preferences, 'font.codeFontSize')}
-        value={typeof value === 'string' ? value : body.text}
+        value={bodyText(body)}
         mode={mode}
+        enableLineWrapping={wrap}
         enableVariableHighlighting={false}
         enableBrunoVarInfo={false}
         onEdit={() => {}}
@@ -566,7 +600,7 @@ const absenceFor = ({ captureStatus, perAttempt, tab, attempt, loopIteration }) 
  * past one alike. Reading the run control's checkbox instead makes unchecking it erase the captures
  * of a run that already happened, which no setting for the *next* run should be able to do.
  */
-const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir, iteration, height, onExpandSubflow }) => {
+const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir, iteration, width, onExpandSubflow }) => {
   const dispatch = useDispatch();
   const [tab, setTab] = useState(DEFAULT_TAB);
   /**
@@ -583,6 +617,7 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
    * that the pane is in no position to make.
    */
   const [read, setRead] = useState({ status: 'idle' });
+  const [wideView, setWideView] = useState(false);
 
   // Also on the run, because §10 can swap a past run under a step that stays selected — and attempt
   // 4 of a poll is not an attempt the run replacing it need have made.
@@ -590,6 +625,7 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
     setChosen(null);
     setChosenIteration(null);
     setRead({ status: 'idle' });
+    setWideView(false);
   }, [stepId, runDir]);
 
   const following = node ? followed(node, running) : { attempt: 1 };
@@ -631,7 +667,7 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
 
   if (!node) {
     return (
-      <StyledWrapper height={height} testId="flow-step-detail" header={<span className="detail-step">{stepId}</span>}>
+      <StyledWrapper width={width} testId="flow-step-detail" header={<span className="detail-step">{stepId}</span>}>
         <div className="detail-empty">{`${stepId} has not run in this iteration`}</div>
       </StyledWrapper>
     );
@@ -669,6 +705,11 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
   // Pre-terminal, with nothing left to move it: the run is over and this step never reported an end.
   const unreported = !running && RUNNING_STATES.has(node.state);
 
+  const outcome
+    = showsStepOutcome && !unreported ? (
+      <span className={`detail-status ${node.state}`}>{[node.state, node.reason].filter(Boolean).join(' · ')}</span>
+    ) : null;
+
   const header = (
     <>
       <span className="detail-step">{stepId}</span>
@@ -702,9 +743,7 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
         </span>
       ) : null}
 
-      {showsStepOutcome && !unreported ? (
-        <span className={`detail-status ${node.state}`}>{[node.state, node.reason].filter(Boolean).join(' · ')}</span>
-      ) : null}
+      {outcome}
       {showsStepOutcome && node.durationMs !== undefined ? (
         <span className="detail-duration">{`${node.durationMs}ms`}</span>
       ) : null}
@@ -720,7 +759,7 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
 
   return (
     <StyledWrapper
-      height={height}
+      width={width}
       testId="flow-step-detail"
       header={header}
       notice={showsStepOutcome && node.message ? <StepMessage node={node} /> : null}
@@ -760,7 +799,7 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
             <Row label="Method">{capture.request.method}</Row>
             <Row label="URL">{capture.request.url}</Row>
             <Headers headers={capture.request.headers} />
-            <Body body={capture.request.body} side="request" />
+            <Body body={capture.request.body} side="request" onExpand={() => setWideView(true)} />
           </>
         ) : (
           <div className="detail-empty">Nothing was sent</div>
@@ -779,7 +818,9 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
 
           {showsStepOutcome ? <Outputs outputs={node.outputs} declared={declaredOutputs} /> : null}
 
-          {read.status === 'loaded' && capture?.response ? <Body body={capture.response.body} side="response" /> : null}
+          {read.status === 'loaded' && capture?.response ? (
+            <Body body={capture.response.body} side="response" onExpand={() => setWideView(true)} />
+          ) : null}
           {read.status === 'loaded' && !capture?.response ? (
             <div className="detail-empty">No response arrived</div>
           ) : null}
@@ -830,6 +871,31 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
           )}
           {validation ? null : <div className="detail-empty">No schema validation ran</div>}
         </>
+      ) : null}
+
+      {wideView && read.status === 'loaded' ? (
+        <BodyView
+          stepId={stepId}
+          status={outcome}
+          sides={{
+            request: capture?.request && {
+              summary: `${capture.request.method} ${capture.request.url}`,
+              text: bodyText(capture.request.body)
+            },
+            response: capture?.response && {
+              summary: `${capture.response.status} ${capture.response.statusText || ''}`.trim(),
+              text: bodyText(capture.response.body)
+            }
+          }}
+          assertions={assertions}
+          renderBody={(side, { wrap }) =>
+            capture?.[side] ? (
+              <Body body={capture[side].body} side={side} fill wrap={wrap} />
+            ) : (
+              <div className="detail-empty">{NOTHING_SENT[side]}</div>
+            )}
+          onClose={() => setWideView(false)}
+        />
       ) : null}
     </StyledWrapper>
   );

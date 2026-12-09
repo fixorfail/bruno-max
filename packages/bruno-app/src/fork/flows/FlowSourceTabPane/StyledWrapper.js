@@ -1,32 +1,41 @@
 import styled from 'styled-components';
+import { flowControls, flowVars } from '../tokens';
 
 const StyledWrapper = styled.div`
+  ${flowVars}
+  ${flowControls}
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  color: var(--flow-text);
+  background: var(--flow-canvas);
   overflow: hidden;
 
   .script-toolbar {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem 1rem;
+    padding: 0.625rem 1rem;
     font-size: 0.75rem;
+    background: var(--flow-panel);
+    border-bottom: 1px solid var(--flow-line);
   }
 
   .script-filename {
-    font-weight: 500;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   .script-badge {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.625rem;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border: 1px solid currentColor;
-    border-radius: 2px;
-    padding: 0 0.25rem;
+    letter-spacing: 0.09em;
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 999px;
+    padding: 0 0.4375rem;
   }
 
   .script-toolbar-right {
@@ -37,17 +46,24 @@ const StyledWrapper = styled.div`
   }
 
   .script-state {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
 
     &.error {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
     }
   }
 
   .script-save {
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
-    padding: 0.125rem 0.5rem;
+    font-weight: 600;
+    color: var(--flow-on-accent);
+    background: var(--flow-accent-solid);
+    border-radius: 999px;
+    padding: 0.25rem 0.875rem;
+    transition: background-color 0.3s var(--flow-ease);
+
+    &:hover:not(:disabled) {
+      background: var(--flow-accent);
+    }
 
     &:disabled {
       opacity: 0.5;
@@ -64,7 +80,7 @@ const StyledWrapper = styled.div`
     flex: 1;
     min-height: 0;
     overflow: hidden;
-    border-top: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    border-top: 1px solid var(--flow-line-strong);
 
     .CodeMirror {
       height: 100%;

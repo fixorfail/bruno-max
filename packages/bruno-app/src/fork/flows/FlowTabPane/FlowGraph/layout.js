@@ -210,6 +210,16 @@ const withPorts = (points, source, target) => {
 
 const distance = (from, to) => Math.hypot(to.x - from.x, to.y - from.y);
 
+/** The middle of a routed edge — the middle waypoint, or halfway between the two middle ones. */
+export const midpointOf = (points) => {
+  const half = points.length / 2;
+  if (points.length % 2) {
+    return points[Math.floor(half)];
+  }
+  const [before, after] = [points[half - 1], points[half]];
+  return { x: (before.x + after.x) / 2, y: (before.y + after.y) / 2 };
+};
+
 /**
  * A polyline with its corners rounded off, rather than a spline through the same points.
  *

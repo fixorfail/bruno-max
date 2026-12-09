@@ -15,12 +15,20 @@ const haloSpin = keyframes`
  * muted where a declared one is not, and a data edge is dashed. Drawing them identically would hide
  * the one thing about 001 §9.1 that surprises authors.
  */
+const edgeFlow = keyframes`
+  to {
+    stroke-dashoffset: -10;
+  }
+`;
+
 const StyledWrapper = styled.div`
   /* The box the graph area occupies. It scrolls *inside* — the .flow-graph-viewport below — so that the
      legend can be positioned against this one and stay put while the drawing moves under it. */
   position: relative;
   flex: 1;
   min-height: 0;
+  /* The inspector sits beside the graph and keeps its width, so the graph is the one that gives way. */
+  min-width: 0;
   display: flex;
 
   /* The graph takes the room the tab has left and scrolls inside it, on both axes — §5.2 runs the
@@ -36,18 +44,38 @@ const StyledWrapper = styled.div`
     min-height: 0;
     min-width: 0;
     overflow: auto;
-    padding: 1rem;
+    /* The top is deeper than the sides: the legend floats there, and rank 0 starts below it instead
+       of under it. */
+    padding: 3rem 1rem 1rem;
+    /* The dots move with the drawing, so a scroll reads as the canvas moving under the pointer. */
+    background-color: var(--flow-canvas);
+    background-image: radial-gradient(var(--flow-dot) 1px, transparent 1.5px);
+    background-size: 22px 22px;
+    background-attachment: local;
   }
 
   .edge path {
     fill: none;
-    stroke: ${(props) => props.theme.colors.text.muted};
+    stroke: var(--flow-edge);
     stroke-width: 1.5;
   }
 
-  .edge-path-anchor {
-    stroke: none;
-    fill: none;
+  /* The arrowhead is one shared marker, so it keeps the neutral edge colour on every edge. */
+  .flow-graph marker path {
+    fill: var(--flow-edge);
+  }
+
+  /* An edge into a step that is executing: the dashes travel toward the step. */
+  .edge-flowing path {
+    stroke: var(--flow-warn);
+    stroke-dasharray: 5 5;
+    animation: ${edgeFlow} 0.7s linear infinite;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .edge-flowing path {
+      animation: none;
+    }
   }
 
   .edge-sequence path {
@@ -59,22 +87,29 @@ const StyledWrapper = styled.div`
   }
 
   .edge-undeclared path {
-    stroke: ${(props) => props.theme.colors.text.warning};
+    stroke: var(--flow-caution);
   }
 
   .edge-slot path {
     stroke-dasharray: 2 3;
   }
 
+  /* Outlined in the canvas colour and filled over it, so a label that an edge passes behind is cut
+     out of the line instead of struck through by it. */
   .edge-label {
-    fill: ${(props) => props.theme.colors.text.muted};
-    font-size: 10px;
+    fill: var(--flow-text-2);
+    font-family: var(--flow-mono);
+    font-size: 9.5px;
+    stroke: var(--flow-canvas);
+    stroke-width: 3.5px;
+    stroke-linejoin: round;
+    paint-order: stroke;
   }
 
   /* The value that never arrived (§5.3). The mark is on the label rather than on the stroke because
      the label is what names the missing value and is the target the hover explanation hangs off. */
   .edge-unproduced .edge-label {
-    fill: ${(props) => props.theme.colors.text.danger};
+    fill: var(--flow-danger);
   }
 
   /**
@@ -89,7 +124,7 @@ const StyledWrapper = styled.div`
   .node,
   .slot,
   .slot-label {
-    transition: opacity 0.12s ease-in-out;
+    transition: opacity 0.3s var(--flow-ease);
   }
 
   .edge.dimmed {
@@ -114,14 +149,15 @@ const StyledWrapper = styled.div`
     cursor: pointer;
 
     circle {
-      fill: ${(props) => props.theme.sidebar.collection.item.bg};
-      stroke: ${(props) => props.theme.colors.text.purple};
-      stroke-width: 1.5;
+      fill: var(--flow-accent-solid);
+      stroke: var(--flow-accent-wash);
+      stroke-width: 4;
+      paint-order: stroke;
     }
 
     .flow-glyph {
       fill: none;
-      stroke: ${(props) => props.theme.colors.text.purple};
+      stroke: var(--flow-on-accent);
       stroke-width: 1.75;
       stroke-linecap: round;
       pointer-events: none;
@@ -129,12 +165,7 @@ const StyledWrapper = styled.div`
 
     &:hover circle,
     &:focus-visible circle {
-      fill: ${(props) => props.theme.colors.text.purple};
-    }
-
-    &:hover .flow-glyph,
-    &:focus-visible .flow-glyph {
-      stroke: ${(props) => props.theme.sidebar.collection.item.bg};
+      fill: var(--flow-accent);
     }
 
     &:focus {
@@ -145,8 +176,8 @@ const StyledWrapper = styled.div`
   /* §5.4's ports: quiet until a connector is being dragged, when the in-port that would take it
      lights up. Small on purpose — they sit on the box's edge, where the node's own click lives. */
   .flow-port {
-    fill: ${(props) => props.theme.sidebar.collection.item.bg};
-    stroke: ${(props) => props.theme.colors.text.muted};
+    fill: var(--flow-raised);
+    stroke: var(--flow-text-2);
     stroke-width: 1;
     opacity: 0.6;
   }
@@ -158,12 +189,12 @@ const StyledWrapper = styled.div`
   .flow-port:hover,
   .flow-port.is-target {
     opacity: 1;
-    stroke: ${(props) => props.theme.colors.text.purple};
+    stroke: var(--flow-accent);
     stroke-width: 2;
   }
 
   .flow-connector-preview {
-    stroke: ${(props) => props.theme.colors.text.purple};
+    stroke: var(--flow-accent);
     stroke-width: 1.5;
     stroke-dasharray: 4 3;
     pointer-events: none;
@@ -173,14 +204,14 @@ const StyledWrapper = styled.div`
     cursor: pointer;
 
     circle {
-      fill: ${(props) => props.theme.sidebar.collection.item.bg};
-      stroke: ${(props) => props.theme.colors.text.muted};
+      fill: var(--flow-raised);
+      stroke: var(--flow-text-2);
       stroke-width: 1;
     }
 
     .flow-glyph {
       fill: none;
-      stroke: ${(props) => props.theme.colors.text.muted};
+      stroke: var(--flow-text-2);
       stroke-width: 1.25;
       stroke-linecap: round;
       pointer-events: none;
@@ -188,12 +219,12 @@ const StyledWrapper = styled.div`
 
     &:hover circle,
     &:focus-visible circle {
-      stroke: ${(props) => props.theme.colors.text.danger};
+      stroke: var(--flow-danger);
     }
 
     &:hover .flow-glyph,
     &:focus-visible .flow-glyph {
-      stroke: ${(props) => props.theme.colors.text.danger};
+      stroke: var(--flow-danger);
     }
 
     &:focus {
@@ -202,16 +233,23 @@ const StyledWrapper = styled.div`
   }
 
   .flow-delete circle {
-    stroke: ${(props) => props.theme.colors.text.danger};
+    fill: var(--flow-raised);
+    stroke: var(--flow-danger);
+    stroke-width: 1.5;
   }
 
   .flow-delete .flow-glyph {
-    stroke: ${(props) => props.theme.colors.text.danger};
+    stroke: var(--flow-danger);
+  }
+
+  .flow-delete:hover .flow-glyph,
+  .flow-delete:focus-visible .flow-glyph {
+    stroke: var(--flow-on-accent);
   }
 
   .flow-delete:hover circle,
   .flow-delete:focus-visible circle {
-    fill: ${(props) => props.theme.colors.text.danger};
+    fill: var(--flow-danger);
   }
 
   /*
@@ -227,7 +265,7 @@ const StyledWrapper = styled.div`
 
   .flow-insert-between .flow-insert {
     opacity: 0;
-    transition: opacity 120ms ease-in-out;
+    transition: opacity 0.3s var(--flow-ease);
   }
 
   .flow-insert-between:hover .flow-insert,
@@ -242,13 +280,16 @@ const StyledWrapper = styled.div`
     transform: translate(-50%, -50%);
     padding: 0.5rem 1rem;
     font-size: 0.8125rem;
-    color: ${(props) => props.theme.colors.text.purple};
-    border: 1px dashed ${(props) => props.theme.colors.text.purple};
-    border-radius: 4px;
+    font-weight: 500;
+    color: var(--flow-accent);
+    background: var(--flow-accent-wash);
+    border: 1px dashed var(--flow-accent);
+    border-radius: 999px;
+    transition: background-color 0.3s var(--flow-ease), color 0.3s var(--flow-ease);
 
     &:hover {
-      color: ${(props) => props.theme.sidebar.collection.item.bg};
-      background: ${(props) => props.theme.colors.text.purple};
+      color: var(--flow-on-accent);
+      background: var(--flow-accent-solid);
     }
   }
 
@@ -257,9 +298,10 @@ const StyledWrapper = styled.div`
      strips that happen to sit beside it. One set of rules for both: they are the same panel at
      opposite ends, and two copies of this would drift on the first change made to either. */
   .flow-panel .panel-box {
-    fill: ${(props) => props.theme.sidebar.bg};
-    stroke: ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    fill: var(--flow-raised);
+    stroke: var(--flow-line-strong);
     stroke-width: 1;
+    filter: var(--flow-node-shadow);
   }
 
   /* 005 §6.8: a panel that opens a settings tab shows that it is a control. */
@@ -267,27 +309,28 @@ const StyledWrapper = styled.div`
     cursor: pointer;
 
     &:hover .panel-box {
-      stroke: ${(props) => props.theme.colors.accent};
+      stroke: var(--flow-accent);
     }
   }
 
   .panel-body {
-    padding: 0.375rem 0.5rem;
+    padding: 0.5rem 0.625rem;
     font-size: 0.6875rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .panel-title {
     font-weight: 600;
-    color: ${(props) => props.theme.colors.text.default};
+    color: var(--flow-text);
     margin-bottom: 0.25rem;
   }
 
   .panel-section-label {
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.09em;
     font-size: 0.5625rem;
-    opacity: 0.75;
+    font-weight: 500;
+    color: var(--flow-text-3);
     margin-top: 0.25rem;
   }
 
@@ -299,11 +342,11 @@ const StyledWrapper = styled.div`
   }
 
   .panel-name {
-    color: ${(props) => props.theme.colors.text.default};
+    color: var(--flow-text);
   }
 
   .panel-required {
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
     margin-left: 0.125rem;
   }
 
@@ -311,14 +354,15 @@ const StyledWrapper = styled.div`
     width: 100%;
     padding: 0.125rem 0.25rem;
     font-size: 0.6875rem;
-    color: ${(props) => props.theme.colors.text.default};
-    background: ${(props) => props.theme.modal.input.bg};
-    border: 1px solid ${(props) => props.theme.modal.input.border};
-    border-radius: 3px;
+    color: var(--flow-text);
+    background: var(--flow-sunken);
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 6px;
 
     &:focus {
       outline: none;
-      border-color: ${(props) => props.theme.modal.input.focusBorder};
+      border-color: var(--flow-accent);
+      box-shadow: 0 0 0 3px var(--flow-accent-wash);
     }
   }
 
@@ -328,7 +372,7 @@ const StyledWrapper = styled.div`
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-family: monospace;
+    font-family: var(--flow-mono);
   }
 
   /* An export the run has not produced yet. It is the ordinary state of the panel before and during
@@ -338,9 +382,15 @@ const StyledWrapper = styled.div`
   }
 
   .node-box {
-    fill: ${(props) => props.theme.sidebar.collection.item.bg};
-    stroke: ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    fill: var(--flow-raised);
+    stroke: var(--flow-line-strong);
     stroke-width: 1;
+    filter: var(--flow-node-shadow);
+    transition: stroke 0.3s var(--flow-ease);
+  }
+
+  .node:hover .node-box {
+    stroke: var(--flow-text-3);
   }
 
   /**
@@ -349,27 +399,30 @@ const StyledWrapper = styled.div`
    * does not have. Selection uses purple as a *stroke*; this is a fill, so the two do not collide.
    */
   .node-pre-strip {
-    fill: ${(props) => props.theme.colors.text.purple};
+    fill: var(--flow-accent);
     stroke: none;
   }
 
+  /* The wash outside the stroke is the selection's ring. It is a second stroke painted under the
+     first one, because an SVG rect takes no box-shadow. */
   .node.selected .node-box {
-    stroke: ${(props) => props.theme.colors.text.purple};
+    stroke: var(--flow-accent);
     stroke-width: 2;
+    filter: drop-shadow(0 0 0.5px var(--flow-accent)) drop-shadow(0 0 7px var(--flow-accent-wash));
   }
 
   .node[data-status='running'] .node-box,
   .node[data-status='retrying'] .node-box {
-    stroke: ${(props) => props.theme.colors.text.yellow};
+    stroke: var(--flow-warn);
     stroke-width: 2;
   }
 
   .node[data-status='success'] .node-box {
-    stroke: ${(props) => props.theme.colors.text.green};
+    stroke: var(--flow-ok);
   }
 
   .node[data-status='failed'] .node-box {
-    stroke: ${(props) => props.theme.colors.text.danger};
+    stroke: var(--flow-danger);
   }
 
   .node[data-status='skipped'] .node-box,
@@ -384,7 +437,7 @@ const StyledWrapper = styled.div`
     fill: none;
     stroke-width: 2;
     stroke-linecap: round;
-    color: ${(props) => props.theme.colors.text.yellow};
+    color: var(--flow-warn);
     stroke: currentColor;
     /* Stacked rather than one wide blur: the tight pass keeps the arc itself a defined line while
        the wide one is the bloom around it. A single blur that reached as far would be a smudge. */
@@ -396,7 +449,7 @@ const StyledWrapper = styled.div`
      indistinguishable from a hang. The colour change is that distinction at a glance, from across
      the graph, without reading the attempt count on the node. */
   .node[data-status='retrying'] .node-halo {
-    color: ${(props) => props.theme.colors.text.warning};
+    color: var(--flow-caution);
   }
 
   /* The colour still says the step is in flight; only the motion goes. */
@@ -450,9 +503,10 @@ const StyledWrapper = styled.div`
   }
 
   .node-id {
-    color: ${(props) => props.theme.colors.text.subtext2};
-    font-size: 12px;
-    font-weight: 500;
+    color: var(--flow-text);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     /* Two lines of a name, then an ellipsis: the box has three things to show and a name is allowed
        to take the room of one of them, not all of it. */
     display: -webkit-box;
@@ -463,8 +517,34 @@ const StyledWrapper = styled.div`
     padding-right: 1.75rem;
   }
 
+  /* The method keeps the colour a reader knows it by from any API client. A status owns green, amber
+     and red on the box's border; the method is a word in the text, so the two do not collide. */
+  .node-method {
+    font-weight: 600;
+    color: var(--flow-text-2);
+
+    &[data-method='GET'],
+    &[data-method='HEAD'] {
+      color: var(--flow-ok);
+    }
+
+    &[data-method='POST'] {
+      color: var(--flow-warn);
+    }
+
+    &[data-method='PUT'],
+    &[data-method='PATCH'] {
+      color: var(--flow-info);
+    }
+
+    &[data-method='DELETE'] {
+      color: var(--flow-danger);
+    }
+  }
+
   .node-operation {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-3);
+    font-family: var(--flow-mono);
     font-size: 10px;
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -480,7 +560,24 @@ const StyledWrapper = styled.div`
     gap: 0.375rem;
     margin-top: auto;
     font-size: 10px;
-    color: ${(props) => props.theme.colors.text.muted};
+    font-weight: 500;
+    color: var(--flow-text-2);
+  }
+
+  .node[data-status='success'] .node-status {
+    color: var(--flow-ok);
+  }
+
+  .node[data-status='failed'] .node-status {
+    color: var(--flow-danger);
+  }
+
+  .node[data-status='running'] .node-status {
+    color: var(--flow-warn);
+  }
+
+  .node[data-status='retrying'] .node-status {
+    color: var(--flow-caution);
   }
 
   .node-attempts {
@@ -492,7 +589,7 @@ const StyledWrapper = styled.div`
      still a bar — the markers have a place of their own whether or not the flow binds more than one
      API. */
   .node-footer {
-    fill: ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    fill: var(--flow-line-strong);
     fill-opacity: 0.28;
   }
 
@@ -504,7 +601,7 @@ const StyledWrapper = styled.div`
   }
 
   .node-footer-edge {
-    stroke: ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    stroke: var(--flow-line-strong);
     stroke-width: 1;
     opacity: 0.7;
   }
@@ -528,36 +625,37 @@ const StyledWrapper = styled.div`
      tint takes contrast away from them. Weight rather than size: the bar's height is what keeps the
      step's own three lines their room. */
   .node-marker {
-    color: ${(props) => props.theme.colors.text.muted};
-    font-size: 10px;
+    color: var(--flow-text-2);
+    font-family: var(--flow-mono);
+    font-size: 9.5px;
     font-weight: 600;
     line-height: 1;
     white-space: nowrap;
   }
 
   .node-badge.error {
-    fill: ${(props) => props.theme.colors.text.danger};
+    fill: var(--flow-danger);
   }
 
   .node-badge.warning {
-    fill: ${(props) => props.theme.colors.text.warning};
+    fill: var(--flow-caution);
   }
 
   .slot rect {
     fill: none;
-    stroke: ${(props) => props.theme.colors.text.muted};
+    stroke: var(--flow-text-2);
     stroke-dasharray: 3 2;
   }
 
   .slot text {
-    fill: ${(props) => props.theme.colors.text.muted};
+    fill: var(--flow-text-2);
     font-size: 14px;
   }
 
   /* The lane is a row of identical squares, and the glyph alone was readable only while there was
      one of them. §9.1's slots are told apart by name or not at all. */
   .slot-label {
-    fill: ${(props) => props.theme.colors.text.muted};
+    fill: var(--flow-text-2);
     font-size: 10px;
   }
 
@@ -573,8 +671,8 @@ const StyledWrapper = styled.div`
 
   /* A container past the palette takes no colour of its own and still needs its boundary. */
   .subflow-band.uncoloured {
-    fill: ${(props) => props.theme.colors.text.muted};
-    stroke: ${(props) => props.theme.colors.text.muted};
+    fill: var(--flow-text-2);
+    stroke: var(--flow-text-2);
   }
 
   /* Outside the box, so the border underneath goes on carrying the step's outcome (§8.2). */
@@ -588,7 +686,7 @@ const StyledWrapper = styled.div`
      drawing that is not a relationship between two steps, and a solid rule at edge strength would be
      read as one. */
   .stage-rule {
-    stroke: ${(props) => props.theme.colors.text.muted};
+    stroke: var(--flow-text-2);
     stroke-width: 1;
     stroke-dasharray: 3 5;
     stroke-opacity: 0.4;
@@ -597,17 +695,17 @@ const StyledWrapper = styled.div`
   /* The name of the region to its right, in the strip above the drawing. Tracked out and upper-case
      so it reads as a heading over the graph rather than as one more label on it. */
   .stage-label {
-    fill: ${(props) => props.theme.colors.text.muted};
+    fill: var(--flow-text-3);
     font-size: 10px;
     font-weight: 500;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.09em;
     text-transform: uppercase;
   }
 
   /* Italic, because it is the view telling the reader what it can do rather than anything the flow
      says — every other word on this drawing comes out of the file or the run. */
   .node-hint {
-    fill: ${(props) => props.theme.colors.text.muted};
+    fill: var(--flow-text-2);
     font-size: 10px;
     font-style: italic;
   }

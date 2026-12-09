@@ -1,22 +1,31 @@
 import styled from 'styled-components';
-import BottomSheet from '../BottomSheet';
+import Inspector from '../Inspector';
 
-/** The sheet's chrome is `BottomSheet`'s; what is styled here is the run record drawn into it. */
-const StyledWrapper = styled(BottomSheet)`
+/** The sheet's chrome is `Inspector`'s; what is styled here is the run record drawn into it. */
+const StyledWrapper = styled(Inspector)`
   .detail-step {
-    font-weight: 500;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
+  /* A pill, in the colour and wash the graph gives the same outcome. */
   .detail-status {
-    font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    padding: 0.125rem 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
+    color: var(--flow-text-2);
+    background: var(--flow-sunken);
+    border-radius: 999px;
 
     &.success {
-      color: ${(props) => props.theme.colors.text.green};
+      color: var(--flow-ok);
+      background: var(--flow-ok-wash);
     }
 
     &.failed {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
+      background: var(--flow-danger-wash);
     }
 
     /* A statement about the report rather than about the step, so it does not wear a status colour. */
@@ -29,32 +38,33 @@ const StyledWrapper = styled(BottomSheet)`
   .detail-attempt,
   .detail-iteration {
     font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
-    background: ${(props) => props.theme.sidebar.collection.item.bg};
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
-    padding: 0.125rem 0.25rem;
+    color: var(--flow-text-2);
+    background: var(--flow-raised);
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 999px;
+    padding: 0.125rem 0.5rem;
   }
 
   /* The same two colours the graph's halo uses for the same two states, so the pane and the node
      being read agree about what is happening to the step. */
   .detail-spinner {
-    color: ${(props) => props.theme.colors.text.yellow};
+    color: var(--flow-warn);
 
     &.retrying {
-      color: ${(props) => props.theme.colors.text.warning};
+      color: var(--flow-caution);
     }
   }
 
   .detail-duration {
     margin-left: auto;
-    font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    font-family: var(--flow-mono);
+    font-size: 0.6875rem;
+    color: var(--flow-text-2);
   }
 
   .detail-paced {
     font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   /* Wraps rather than truncates: a schema failure names every field it rejected, and half of that
@@ -63,22 +73,22 @@ const StyledWrapper = styled(BottomSheet)`
     padding: 0 1rem 0.5rem;
     font-size: 0.75rem;
     line-height: 1.4;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     overflow-wrap: anywhere;
 
     &.failed {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
     }
   }
 
   .detail-message-toggle {
     margin-top: 0.25rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     text-decoration: underline;
     text-underline-offset: 2px;
 
     &:hover {
-      color: ${(props) => props.theme.text};
+      color: var(--flow-text);
     }
   }
 
@@ -109,8 +119,8 @@ const StyledWrapper = styled(BottomSheet)`
   }
 
   .detail-label {
-    color: ${(props) => props.theme.colors.text.muted};
-    min-width: 8rem;
+    color: var(--flow-text-2);
+    min-width: 6rem;
   }
 
   .detail-value {
@@ -118,7 +128,7 @@ const StyledWrapper = styled(BottomSheet)`
   }
 
   .detail-empty {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
   }
 
@@ -126,11 +136,11 @@ const StyledWrapper = styled(BottomSheet)`
      steps it names can be seen. */
   .detail-expand {
     margin-left: 0.375rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     border-bottom: 1px dotted currentColor;
 
     &:hover {
-      color: ${(props) => props.theme.text};
+      color: var(--flow-text);
     }
   }
 
@@ -144,15 +154,27 @@ const StyledWrapper = styled(BottomSheet)`
      and the pane is the only thing that scrolls. Past the cap it stays definite and the editor
      scrolls inside it, which is what keeps a very large capture from putting every line in the DOM. */
   .detail-body {
+    position: relative;
     margin-top: 0.5rem;
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
+    background: var(--flow-sunken);
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 9px;
     overflow: hidden;
 
     .CodeMirror {
       background: transparent;
       height: 100%;
     }
+  }
+
+  /* Over the editor's top corner, above CodeMirror's own layers. */
+  .detail-body-expand {
+    position: absolute;
+    top: 0.25rem;
+    right: 0.25rem;
+    z-index: 5;
+    background: var(--flow-raised);
+    border: 1px solid var(--flow-line);
   }
 
   .detail-parts {
@@ -164,23 +186,29 @@ const StyledWrapper = styled(BottomSheet)`
     width: 100%;
 
     th {
-      padding: 0 0.5rem 0.25rem 0;
+      padding: 0 0.5rem 0.375rem 0;
       text-align: left;
-      font-weight: 400;
-      color: ${(props) => props.theme.colors.text.muted};
+      font-size: 0.625rem;
+      font-weight: 500;
+      letter-spacing: 0.09em;
+      text-transform: uppercase;
+      color: var(--flow-text-3);
     }
 
     td {
-      padding: 0.125rem 0.5rem 0.125rem 0;
+      padding: 0.375rem 0.5rem 0.375rem 0;
       vertical-align: top;
+      font-family: var(--flow-mono);
+      font-size: 0.6875rem;
+      border-top: 1px solid var(--flow-line);
     }
 
     tr.passed td:first-child {
-      color: ${(props) => props.theme.colors.text.green};
+      color: var(--flow-ok);
     }
 
     tr.failed td:first-child {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
     }
   }
 
@@ -192,7 +220,7 @@ const StyledWrapper = styled(BottomSheet)`
   /* An output that found nothing is a row, not an absence — drawn as the word rather than as a
      value, so it does not read as the string "undefined" the API sent back. */
   .detail-unresolved {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-style: italic;
   }
 

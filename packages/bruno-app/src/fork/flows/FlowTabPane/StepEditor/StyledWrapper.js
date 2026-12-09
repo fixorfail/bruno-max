@@ -1,8 +1,8 @@
 import styled from 'styled-components';
-import BottomSheet from '../BottomSheet';
+import Inspector from '../Inspector';
 
 /**
- * The sheet's chrome is `BottomSheet`'s; what is styled here is the form drawn into it.
+ * The sheet's chrome is `Inspector`'s; what is styled here is the form drawn into it.
  *
  * The controls take the same tokens the collections' request pane gives its own — `theme.input`
  * for a box, `theme.colors.accent` for a tick, `theme.codemirror` through the editor it embeds —
@@ -10,7 +10,7 @@ import BottomSheet from '../BottomSheet';
  * every pane that uses it (the modal, the preferences) styles it in its own wrapper, and one that
  * does not gets the browser's white box whatever the theme.
  */
-const StyledWrapper = styled(BottomSheet)`
+const StyledWrapper = styled(Inspector)`
   /* An arrow typed as the two characters = and > is drawn as one glyph by a font with calt
      ligatures — Fira Code, JetBrains Mono. In a code editor that is the author's own choice of code
      font; in a form control it reads as the app having rewritten what was typed, and an output's
@@ -28,24 +28,26 @@ const StyledWrapper = styled(BottomSheet)`
   }
 
   .editor-step {
-    font-weight: 500;
+    font-size: 1rem;
+    font-weight: 600;
+    letter-spacing: -0.02em;
   }
 
   .editor-operation {
-    font-family: monospace;
+    font-family: var(--flow-mono);
     font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .editor-refusal {
     margin-left: auto;
     font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
   }
 
   .editor-dangled {
     font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.warning};
+    color: var(--flow-caution);
   }
 
   /* The label column takes the width of the longest label on the tab and no more — "Id" sits by
@@ -53,8 +55,8 @@ const StyledWrapper = styled(BottomSheet)`
      tab's sentences would otherwise claim. */
   .editor-fields {
     display: grid;
-    grid-template-columns: fit-content(14rem) minmax(0, 1fr);
-    gap: 0.375rem 0.75rem;
+    grid-template-columns: fit-content(9rem) minmax(0, 1fr);
+    gap: 0.5rem 0.75rem;
     align-items: center;
     max-width: 44rem;
   }
@@ -62,28 +64,35 @@ const StyledWrapper = styled(BottomSheet)`
   .editor-label {
     font-size: ${(props) => props.theme.font.size.sm};
     font-weight: 500;
-    color: ${(props) => props.theme.text};
+    color: var(--flow-text-2);
   }
 
   .editor-field {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.25rem 0.5rem;
     min-width: 0;
 
     .textbox {
       flex: 1;
       min-width: 0;
     }
+
+    /* A select is read whole or not at all, so it keeps room for its longest choice and the hint
+       beside it moves to the next line when the two do not fit. */
+    select.textbox {
+      min-width: 8.5rem;
+    }
   }
 
   .editor-hint {
     font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .editor-value {
-    font-family: monospace;
+    font-family: var(--flow-mono);
     font-size: ${(props) => props.theme.font.size.base};
   }
 
@@ -92,15 +101,16 @@ const StyledWrapper = styled(BottomSheet)`
     line-height: 1.5;
     padding: 0.25rem 0.5rem;
     font-size: ${(props) => props.theme.font.size.base};
-    color: ${(props) => props.theme.text};
-    background-color: ${(props) => props.theme.input.bg};
-    border: 1px solid ${(props) => props.theme.input.border};
-    border-radius: ${(props) => props.theme.border.radius.sm};
+    color: var(--flow-text);
+    background-color: var(--flow-sunken);
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 9px;
     outline: none;
-    transition: border-color ease-in-out 0.1s;
+    transition: border-color 0.3s var(--flow-ease), box-shadow 0.3s var(--flow-ease);
 
     &:focus {
-      border-color: ${(props) => props.theme.input.focusBorder};
+      border-color: var(--flow-accent);
+      box-shadow: 0 0 0 3px var(--flow-accent-wash);
       outline: none;
     }
 
@@ -121,8 +131,8 @@ const StyledWrapper = styled(BottomSheet)`
     cursor: pointer;
 
     option {
-      background-color: ${(props) => props.theme.bg};
-      color: ${(props) => props.theme.text};
+      background-color: var(--flow-panel);
+      color: var(--flow-text);
     }
   }
 
@@ -137,7 +147,7 @@ const StyledWrapper = styled(BottomSheet)`
     height: 14px;
     margin: 0;
     cursor: pointer;
-    accent-color: ${(props) => props.theme.colors.accent};
+    accent-color: var(--flow-accent);
   }
 
   .editor-section {
@@ -161,7 +171,7 @@ const StyledWrapper = styled(BottomSheet)`
     display: inline-flex;
     align-items: center;
     margin-left: 0.375rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     cursor: help;
     vertical-align: middle;
   }
@@ -169,25 +179,27 @@ const StyledWrapper = styled(BottomSheet)`
   /* An output's script is named by the output it produces — the only thing tying the editor under
      the table to its row. */
   .editor-script-name-label {
-    font-family: monospace;
+    font-family: var(--flow-mono);
     font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .editor-section-title {
-    font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.subtext0};
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--flow-text-3);
     margin-bottom: 0.5rem;
   }
 
-  /* The flow's block, not the step's — set apart from the step's own scripts beneath it as a panel
-     in the sidebar's tone, the way the legend sits apart from the drawing. */
+  /* The flow's block, not the step's — set apart from the step's own scripts beneath it as a sunken
+     panel, the way the legend sits apart from the drawing. */
   .editor-shared-scripts {
     padding: 0.625rem 0.875rem;
-    background: ${(props) => props.theme.sidebar.bg};
-    border: 1px solid ${(props) => props.theme.border.border0};
-    border-left: 3px solid ${(props) => props.theme.tabs.active.border};
-    border-radius: ${(props) => props.theme.border.radius.base};
+    background: var(--flow-sunken);
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 12px;
   }
 
   .editor-shared-script-add {
@@ -222,7 +234,7 @@ const StyledWrapper = styled(BottomSheet)`
 
   .editor-script-name {
     width: 16rem;
-    font-family: monospace;
+    font-family: var(--flow-mono);
   }
 
   /* Three lines of script, boxed: the editor's own border is the page's colour in the dark
@@ -230,8 +242,8 @@ const StyledWrapper = styled(BottomSheet)`
   .editor-body.editor-script-body {
     height: 5rem;
     margin-bottom: 0;
-    border: 1px solid ${(props) => props.theme.input.border};
-    border-radius: ${(props) => props.theme.border.radius.sm};
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 9px;
     overflow: hidden;
   }
 
@@ -251,7 +263,7 @@ const StyledWrapper = styled(BottomSheet)`
   .editor-error {
     margin: -0.5rem 0 0.75rem;
     font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
   }
 
   .editor-check {
@@ -277,7 +289,7 @@ const StyledWrapper = styled(BottomSheet)`
   }
 
   .editor-script {
-    font-family: monospace;
+    font-family: var(--flow-mono);
     resize: vertical;
   }
 
@@ -296,12 +308,12 @@ const StyledWrapper = styled(BottomSheet)`
   .editor-opaque {
     margin-top: 1rem;
     padding-top: 0.75rem;
-    border-top: 1px solid ${(props) => props.theme.border.border0};
+    border-top: 1px solid var(--flow-line);
   }
 
   .editor-opaque-title {
     font-size: ${(props) => props.theme.font.size.sm};
-    color: ${(props) => props.theme.colors.text.subtext0};
+    color: var(--flow-text-3);
     margin-bottom: 0.25rem;
   }
 
@@ -322,9 +334,9 @@ const StyledWrapper = styled(BottomSheet)`
     text-transform: uppercase;
     letter-spacing: 0.04em;
     border: 1px solid currentColor;
-    border-radius: 2px;
-    padding: 0 0.25rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    border-radius: 999px;
+    padding: 0 0.375rem;
+    color: var(--flow-text-2);
   }
 `;
 

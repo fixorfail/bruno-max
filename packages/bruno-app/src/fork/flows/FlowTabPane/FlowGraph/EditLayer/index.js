@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { NODE_HEIGHT, RANK_GAP } from '../layout';
+import { NODE_HEIGHT, RANK_GAP, midpointOf } from '../layout';
 
 /**
  * 005 §5.1, §5.2 — the affordances that make the drawing editable, drawn over it and only while
@@ -34,16 +34,6 @@ const PORT_RADIUS = 6;
  */
 const BETWEEN_HOVER_WIDTH = RANK_GAP - 2 * (PORT_RADIUS + 2);
 const BETWEEN_HOVER_HEIGHT = NODE_HEIGHT;
-
-/** The middle of a routed edge — the middle waypoint, or halfway between the two middle ones. */
-const midpointOf = (points) => {
-  const half = points.length / 2;
-  if (points.length % 2) {
-    return points[Math.floor(half)];
-  }
-  const [before, after] = [points[half - 1], points[half]];
-  return { x: (before.x + after.x) / 2, y: (before.y + after.y) / 2 };
-};
 
 /**
  * The step `steps:` lists last — by line, since the description carries each step's position and

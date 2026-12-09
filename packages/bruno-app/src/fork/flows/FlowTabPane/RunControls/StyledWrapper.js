@@ -5,16 +5,23 @@ const StyledWrapper = styled.div`
   align-items: center;
   gap: 0.75rem;
   flex-wrap: wrap;
-  padding: 0.5rem 1rem;
-  border-bottom: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+  padding: 0.625rem 1rem;
+  background: var(--flow-panel);
+  border-bottom: 1px solid var(--flow-line);
 
   .run-control {
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.25rem 0.625rem;
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
+    gap: 0.375rem;
+    padding: 0.4375rem 0.875rem;
+    font-weight: 600;
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 999px;
+    transition: background-color 0.3s var(--flow-ease), transform 0.3s var(--flow-ease);
+
+    &:active:not(:disabled) {
+      transform: scale(0.98);
+    }
 
     &:disabled,
     &.is-disabled {
@@ -30,35 +37,53 @@ const StyledWrapper = styled.div`
     display: inline-flex;
     align-items: stretch;
 
-    .run {
-      border-top-right-radius: 0;
-      border-bottom-right-radius: 0;
+    /* The one solid control on the tab: running the flow is what the tab is for. */
+    .run-control {
+      color: var(--flow-on-accent);
+      background: var(--flow-accent-solid);
+      border-color: transparent;
     }
 
-    /* One border between the halves rather than two, so they read as one control. */
+    .run {
+      padding-right: 0.75rem;
+      border-top-right-radius: 0;
+      border-bottom-right-radius: 0;
+
+      &:hover:not(:disabled) {
+        background: var(--flow-accent);
+      }
+    }
+
+    /* One hairline between the halves rather than two borders, so they read as one control. */
     .run-options {
-      padding: 0.25rem 0.25rem;
-      border-left: none;
+      padding: 0.4375rem 0.625rem 0.4375rem 0.5rem;
+      border-left: 1px solid rgba(255, 255, 255, 0.25);
       border-top-left-radius: 0;
       border-bottom-left-radius: 0;
       cursor: pointer;
-      color: ${(props) => props.theme.colors.text.muted};
     }
 
-    &:hover .run-options,
+    &:hover .run-options:not(.is-disabled),
     &.is-open .run-options {
-      color: ${(props) => props.theme.colors.text.white};
+      background: var(--flow-accent);
     }
   }
 
   .run-control.cancel {
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
+    border-color: var(--flow-danger);
+
+    &:hover {
+      background: var(--flow-danger-wash);
+    }
   }
 
   /* §7.1's cleanup window. Not a button: there is nothing left to ask for — the cancel has been
      accepted and 001 §11.3's grace is what is left — so it states rather than offers. */
   .run-control.cleanup {
-    color: ${(props) => props.theme.colors.text.warning};
+    color: var(--flow-caution);
+    border-color: transparent;
+    background: var(--flow-warn-wash);
     cursor: default;
   }
 
@@ -66,53 +91,67 @@ const StyledWrapper = styled.div`
     display: inline-flex;
     align-items: center;
     gap: 0.25rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
 
     input[type='number'],
     input[type='text'] {
       width: 5rem;
       padding: 0.125rem 0.25rem;
-      background: ${(props) => props.theme.sidebar.collection.item.bg};
-      border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-      border-radius: 3px;
+      background: var(--flow-sunken);
+      border: 1px solid var(--flow-line-strong);
+      border-radius: 7px;
     }
 
     .required {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
     }
   }
 
   .run-summary {
     display: inline-flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: 0.75rem;
     margin-left: auto;
     font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    font-variant-numeric: tabular-nums;
+    color: var(--flow-text-2);
   }
 
+  /* The verdict is a pill in the outcome's colour and wash; the counts beside it are plain text. */
   .run-status {
+    padding: 0.1875rem 0.625rem;
+    font-size: 0.6875rem;
+    font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.06em;
+    background: var(--flow-sunken);
+    border-radius: 999px;
 
     &.passed {
-      color: ${(props) => props.theme.colors.text.green};
+      color: var(--flow-ok);
+      background: var(--flow-ok-wash);
     }
 
     &.failed {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
+      background: var(--flow-danger-wash);
     }
 
     &.cancelled {
-      color: ${(props) => props.theme.colors.text.warning};
+      color: var(--flow-caution);
+      background: var(--flow-warn-wash);
     }
+  }
+
+  .run-elapsed {
+    font-family: var(--flow-mono);
   }
 
   /* The step the verdict fell on, where the counts beside it account for none of it (§8.4). It is a
      button because it goes somewhere — the step detail that explains it. */
   .run-cause {
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
     border-bottom: 1px dotted currentColor;
 
     &:hover {

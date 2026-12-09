@@ -33,7 +33,7 @@ const TABS = ['overview', 'scripts', 'request', 'flow', 'outputs', 'assert', 'se
  */
 const tabsFor = (step) => (step.fields.uses === undefined ? TABS : TABS.filter((name) => !['scripts', 'request', 'assert'].includes(name)));
 
-const StepEditor = ({ flow, source, stepId, height, scripts, onOpenDocument, onPickOperation }) => {
+const StepEditor = ({ flow, source, stepId, width, scripts, onOpenDocument, onPickOperation }) => {
   const dispatch = useDispatch();
   const [tab, setTab] = useState('overview');
   /** §6.6: the id this step was renamed from, so what the rename dangled can be counted for it. */
@@ -90,7 +90,7 @@ const StepEditor = ({ flow, source, stepId, height, scripts, onOpenDocument, onP
 
   return (
     <StyledWrapper
-      height={height}
+      width={width}
       testId="flow-step-editor"
       header={header}
       tabs={step ? tabsFor(step) : []}

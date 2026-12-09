@@ -119,7 +119,20 @@ describe('FlowGraph parallel edges', () => {
   it('leaves a lone label where it was', () => {
     const { container } = renderGraph({});
 
-    expect(labels(container).map((label) => Number(label.getAttribute('dy')))).toEqual([-4]);
+    expect(labels(container).map((label) => Number(label.getAttribute('dy')))).toEqual([-9]);
+  });
+
+  /**
+   * Set along its path a label turned with it, and on an edge that drops a rank in a short corridor
+   * a stack of them ran down the slope over each other.
+   */
+  it('draws every label level, from one point of its edge', () => {
+    const { container } = renderGraphOf(twoOutputs, {});
+
+    expect(container.querySelector('textPath')).not.toBeInTheDocument();
+    const anchors = labels(container).map((label) => [label.getAttribute('x'), label.getAttribute('y')]);
+    expect(anchors[0]).toEqual(anchors[1]);
+    expect(anchors[0].map(Number).every(Number.isFinite)).toBe(true);
   });
 });
 
@@ -228,6 +241,37 @@ describe('FlowGraph node text', () => {
     );
 
     expect(content(container, 'echo')).toHaveTextContent('attempt 4/10');
+  });
+
+  /** The method is its own element so the stylesheet can colour it; the path is not part of it. */
+  it('marks the method apart from the path', () => {
+    const { container } = renderGraphOf(description, {});
+    const method = content(container, 'echo').querySelector('.node-method');
+
+    expect(method).toHaveTextContent(/^POST$/);
+    expect(method).toHaveAttribute('data-method', 'POST');
+  });
+});
+
+describe('FlowGraph edges into a step in flight', () => {
+  const edge = (container) => container.querySelector('[data-testid="flow-edge-data-bearer_check-echo"]');
+
+  it('marks the edge while its step runs', () => {
+    const { container } = renderGraphOf(description, { bearer_check: { state: 'success' }, echo: { state: 'running' } });
+
+    expect(edge(container)).toHaveClass('edge-flowing');
+  });
+
+  it('stops marking the edge once the run has ended', () => {
+    const { container } = renderGraphOf(description, { echo: { state: 'running' } }, false);
+
+    expect(edge(container)).not.toHaveClass('edge-flowing');
+  });
+
+  it('leaves the edge of a step that is not in flight alone', () => {
+    const { container } = renderGraphOf(description, { echo: { state: 'success' } });
+
+    expect(edge(container)).not.toHaveClass('edge-flowing');
   });
 });
 
@@ -983,9 +1027,15 @@ describe('FlowGraph node footer', () => {
       const strip = screen.getByTestId('flow-node-pre-probe');
       const height = Number(step.querySelector('.node-box').getAttribute('height'));
 
-      // Starts at the box's left edge and ends at its bottom — the two coordinates a reader scans.
-      expect(strip.getAttribute('d')).toContain(`V ${height}`);
-      expect(strip.getAttribute('d')).toMatch(/^M 4,0/);
+      // The strip is narrower than the box's corner, so it meets the corner's arc a little inside the
+      // top and the bottom. It still covers the left edge between the two corners.
+      const [, x, top] = strip.getAttribute('d').match(/^M ([\d.]+),([\d.]+)/).map(Number);
+      const bottom = Number(strip.getAttribute('d').match(/ V ([\d.]+)/)[1]);
+
+      expect(x).toBe(6);
+      expect(top).toBeLessThan(2);
+      expect(bottom).toBeGreaterThan(height - 2);
+      expect(strip.getAttribute('d')).toContain(`A 12,12 0 0 1 0,${height - 12}`);
     });
 
     it('says what it means, for a strip that is otherwise only a colour', () => {

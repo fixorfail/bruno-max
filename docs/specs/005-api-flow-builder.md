@@ -5,10 +5,10 @@ builder*, built on §9's writer; every 005-C scenario has a test, and `builder-r
 tracks which cite their id. §11 holds what was considered and decided against; §12 what is still
 open; §13 what is wanted next.
 **Owner:** Jake Campbell
-**Last revised:** 2026-09-11
+**Last revised:** 2026-12-09
 
 The editing half of [002](./002-api-flows-ui.md): open a `.flow.yml` and change it where it is drawn.
-Add a request from the graph, click a step to edit it in the pane below, bind an API from the legend,
+Add a request from the graph, click a step to edit it in the pane beside it, bind an API from the legend,
 and save — with the file on disk still reading like something a person wrote. Reviewing a run is the
 one state in which the graph is not editable.
 
@@ -105,7 +105,7 @@ Three things follow from making it do something, and they are the whole of this 
 2. **Add a step from the graph** — pick an operation from the flow's bound APIs, or a library flow
    to invoke, and the step appears where it was asked for, wired by the implicit sequence 001 §9.1
    already defines.
-3. **Edit a step where it is drawn** — select a node and the pane below the graph edits that step:
+3. **Edit a step where it is drawn** — select a node and the pane beside the graph edits that step:
    its request, its dependencies, its outputs, its assertions, and the rest of 001 §5.3.
 4. **Bind an API from the legend**, which is the surface that already names the flow's APIs.
 5. **Save a file a reviewer can read.** A structured edit changes the lines it means to and no
@@ -292,7 +292,7 @@ one a person would have written.
 ### 5.3 Selecting a step
 
 002 §9's rule stands: clicking a node selects it, clicking it again clears the selection, and the
-pane below follows. What the pane *is* depends on §4: the step's run record when a run is open, the
+pane beside the graph follows. What the pane *is* depends on §4: the step's run record when a run is open, the
 step editor (§6) when the flow is editable. The selection itself is the same state — `selectedStep`
 keyed by flow — so a step selected while reading a run stays selected when the run is closed and the
 editor opens on it.
@@ -522,7 +522,7 @@ first paint before anything is drawn, get the stylesheet's height.
 
 ### 6.8 The flow's own settings
 
-The sheet below the graph shows the selected step. With nothing selected it shows the flow: 001
+The pane beside the graph (002 §9) shows the selected step. With nothing selected it shows the flow: 001
 §5.2's `config:`, in the same chrome, through §9.1's `config.patch`.
 
 It is here rather than in a dialog because of what §6.5 leaves dangling. Each of the five flags is
@@ -551,13 +551,16 @@ its key, never writes the default out.
 
 **Clearing the selection is what opens it**, so the drawing's background clears it and so does
 Escape. Selecting the selected node again already did — silently, which made this pane's predecessor,
-the empty half of the sheet, reachable only by a gesture nothing announced.
+the empty half of the pane, reachable only by a gesture nothing announced.
 
 **Two more tabs edit the flow's interface** — 001 §12.1's `params:` (*inputs*) and `exports:`
 (*exports*). The graph draws both blocks as panels (002 §5.6), and a panel that shows a declaration
 the author cannot change from the canvas is half a surface. So a click on a panel, while the flow is
 editable, clears the selection and opens its tab. A click in a param's value box does not: that box
 holds a value for the next run, not the declaration. While a run is open the panels are not controls.
+
+**The strip reads *inputs · exports · runs · defaults*, and the pane opens on *inputs*.** What the
+flow takes and gives comes first, then how it runs; the per-step defaults are the least visited.
 
 - **Inputs** is a table of name · *required* · default · *secret*. A cleared flag or default deletes
   its key, as in `config:`. A row nobody changed goes back as the file wrote it, so a `required:

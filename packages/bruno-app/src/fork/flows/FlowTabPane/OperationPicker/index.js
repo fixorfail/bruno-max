@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useDispatch } from 'react-redux';
 import { search } from 'fast-fuzzy';
 import Modal from 'components/Modal';
+import FlowDialogScope from '../../FlowDialogScope';
 import SearchInput from 'components/SearchInput';
 import { listFlowOperations } from '../../actions';
 import StyledWrapper from './StyledWrapper';
@@ -103,79 +104,81 @@ const OperationPicker = ({ flow, content, libraries = [], onPick, onClose }) => 
   const shownLibraries = listingLibraries ? (query ? search(query, libraries, { keySelector: librarySearchKey }) : libraries) : [];
 
   return (
-    <Modal size="lg" title="Add a step" handleCancel={onClose} hideFooter dataTestId="flow-operation-picker">
-      <StyledWrapper>
-        {!loaded ? <div className="picker-empty">Reading the flow's APIs…</div> : null}
+    <FlowDialogScope>
+      <Modal size="lg" title="Add a step" handleCancel={onClose} hideFooter dataTestId="flow-operation-picker">
+        <StyledWrapper>
+          {!loaded ? <div className="picker-empty">Reading the flow's APIs…</div> : null}
 
-        {loaded && !apis.length && !libraries.length ? (
-          <div className="picker-empty" data-testid="flow-operation-picker-empty">
-            {loaded.error || 'This flow binds no API yet — add one on the legend, and its operations will be offered here.'}
-          </div>
-        ) : null}
-
-        {loaded && chosen ? (
-          <>
-            <div className="picker-apis" role="tablist">
-              {apis.map((entry) => (
-                <button
-                  key={entry.alias}
-                  type="button"
-                  role="tab"
-                  className={entry === chosen ? 'active' : ''}
-                  onClick={() => setAlias(entry.alias)}
-                  data-testid={`flow-operation-api-${entry.alias}`}
-                >
-                  {entry.alias}
-                </button>
-              ))}
-              {libraries.length ? (
-                <button
-                  type="button"
-                  role="tab"
-                  className={`picker-libraries${listingLibraries ? ' active' : ''}`}
-                  onClick={() => setAlias(LIBRARIES)}
-                  data-testid="flow-operation-libraries"
-                >
-                  Libraries
-                </button>
-              ) : null}
+          {loaded && !apis.length && !libraries.length ? (
+            <div className="picker-empty" data-testid="flow-operation-picker-empty">
+              {loaded.error || 'This flow binds no API yet — add one on the legend, and its operations will be offered here.'}
             </div>
+          ) : null}
 
-            <div className="picker-operations">
-              <SearchInput
-                searchText={searchText}
-                setSearchText={setSearchText}
-                placeholder={listingLibraries ? 'Search libraries' : 'Search operations'}
-                data-testid="flow-operation-search"
-              />
-
-              {!listingLibraries && chosen.error ? (
-                <div className="picker-error" data-testid="flow-operation-api-error">
-                  {`${chosen.source} could not be read — ${chosen.error}`}
-                </div>
-              ) : null}
-
-              <div className="picker-list">
-                {operations.map((operation) => (
-                  <OperationRow
-                    key={`${operation.method} ${operation.path}`}
-                    operation={operation}
-                    onPick={(picked) => onPick({ operation: `${chosen.alias}#${picked.reference}` })}
-                  />
+          {loaded && chosen ? (
+            <>
+              <div className="picker-apis" role="tablist">
+                {apis.map((entry) => (
+                  <button
+                    key={entry.alias}
+                    type="button"
+                    role="tab"
+                    className={entry === chosen ? 'active' : ''}
+                    onClick={() => setAlias(entry.alias)}
+                    data-testid={`flow-operation-api-${entry.alias}`}
+                  >
+                    {entry.alias}
+                  </button>
                 ))}
-                {shownLibraries.map((library) => (
-                  <LibraryRow key={library.pathname} library={library} flow={flow} onPick={(picked) => onPick({ uses: picked.pathname })} />
-                ))}
-                {listingLibraries && !shownLibraries.length ? <div className="picker-empty">No library matches</div> : null}
-                {!listingLibraries && !chosen.error && !operations.length ? (
-                  <div className="picker-empty">{query ? 'No operation matches' : 'This document declares no operations'}</div>
+                {libraries.length ? (
+                  <button
+                    type="button"
+                    role="tab"
+                    className={`picker-libraries${listingLibraries ? ' active' : ''}`}
+                    onClick={() => setAlias(LIBRARIES)}
+                    data-testid="flow-operation-libraries"
+                  >
+                    Libraries
+                  </button>
                 ) : null}
               </div>
-            </div>
-          </>
-        ) : null}
-      </StyledWrapper>
-    </Modal>
+
+              <div className="picker-operations">
+                <SearchInput
+                  searchText={searchText}
+                  setSearchText={setSearchText}
+                  placeholder={listingLibraries ? 'Search libraries' : 'Search operations'}
+                  data-testid="flow-operation-search"
+                />
+
+                {!listingLibraries && chosen.error ? (
+                  <div className="picker-error" data-testid="flow-operation-api-error">
+                    {`${chosen.source} could not be read — ${chosen.error}`}
+                  </div>
+                ) : null}
+
+                <div className="picker-list">
+                  {operations.map((operation) => (
+                    <OperationRow
+                      key={`${operation.method} ${operation.path}`}
+                      operation={operation}
+                      onPick={(picked) => onPick({ operation: `${chosen.alias}#${picked.reference}` })}
+                    />
+                  ))}
+                  {shownLibraries.map((library) => (
+                    <LibraryRow key={library.pathname} library={library} flow={flow} onPick={(picked) => onPick({ uses: picked.pathname })} />
+                  ))}
+                  {listingLibraries && !shownLibraries.length ? <div className="picker-empty">No library matches</div> : null}
+                  {!listingLibraries && !chosen.error && !operations.length ? (
+                    <div className="picker-empty">{query ? 'No operation matches' : 'This document declares no operations'}</div>
+                  ) : null}
+                </div>
+              </div>
+            </>
+          ) : null}
+        </StyledWrapper>
+      </Modal>
+    </FlowDialogScope>
   );
 };
 

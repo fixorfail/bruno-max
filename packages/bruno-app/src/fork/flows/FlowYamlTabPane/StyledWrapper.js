@@ -1,10 +1,15 @@
 import styled from 'styled-components';
+import { flowControls, flowVars } from '../tokens';
 
 const StyledWrapper = styled.div`
+  ${flowVars}
+  ${flowControls}
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
+  color: var(--flow-text);
+  background: var(--flow-canvas);
   /* Whatever is inside scrolls within its own half — §5's graph or the editor. The pane itself never
      grows past the tab, which is the same rule §4.2's run view keeps. */
   overflow: hidden;
@@ -13,23 +18,27 @@ const StyledWrapper = styled.div`
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    padding: 0.5rem 1rem;
+    padding: 0.625rem 1rem;
     font-size: 0.75rem;
+    background: var(--flow-panel);
+    border-bottom: 1px solid var(--flow-line);
   }
 
   .yaml-filename {
-    font-weight: 500;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    letter-spacing: -0.01em;
   }
 
   /* The tab is marked (§4.3), and the view says the same thing where the editing happens. */
   .yaml-badge {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.625rem;
     text-transform: uppercase;
-    letter-spacing: 0.04em;
-    border: 1px solid currentColor;
-    border-radius: 2px;
-    padding: 0 0.25rem;
+    letter-spacing: 0.09em;
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 999px;
+    padding: 0 0.4375rem;
   }
 
   .yaml-toolbar-right {
@@ -40,21 +49,28 @@ const StyledWrapper = styled.div`
   }
 
   .yaml-state {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
 
     &.dirty {
-      color: ${(props) => props.theme.colors.text.yellow};
+      color: var(--flow-warn);
     }
 
     &.error {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
     }
   }
 
   .yaml-save {
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
-    padding: 0.125rem 0.5rem;
+    font-weight: 600;
+    color: var(--flow-on-accent);
+    background: var(--flow-accent-solid);
+    border-radius: 999px;
+    padding: 0.25rem 0.875rem;
+    transition: background-color 0.3s var(--flow-ease);
+
+    &:hover:not(:disabled) {
+      background: var(--flow-accent);
+    }
 
     &:disabled {
       opacity: 0.5;
@@ -81,12 +97,13 @@ const StyledWrapper = styled.div`
     flex: 0 0 auto;
     height: 5px;
     cursor: row-resize;
-    background: ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    opacity: 0.35;
-    transition: opacity 0.1s ease-in-out;
+    background: var(--flow-line-strong);
+    opacity: 0.5;
+    transition: opacity 0.3s var(--flow-ease), background-color 0.3s var(--flow-ease);
 
     &:hover {
       opacity: 1;
+      background: var(--flow-accent);
     }
   }
 
@@ -98,6 +115,7 @@ const StyledWrapper = styled.div`
 
     .yaml-split-handle {
       opacity: 1;
+      background: var(--flow-accent);
     }
   }
 
@@ -114,7 +132,7 @@ const StyledWrapper = styled.div`
     flex: 0 0 auto;
     min-height: 0;
     overflow: hidden;
-    border-top: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    border-top: 1px solid var(--flow-line-strong);
 
     .CodeMirror {
       height: 100%;
@@ -141,11 +159,11 @@ const StyledWrapper = styled.div`
       line-height: inherit;
 
       &.error {
-        color: ${(props) => props.theme.colors.text.danger};
+        color: var(--flow-danger);
       }
 
       &.warning {
-        color: ${(props) => props.theme.colors.text.warning};
+        color: var(--flow-caution);
       }
     }
   }
@@ -157,7 +175,8 @@ const StyledWrapper = styled.div`
     flex-direction: column;
     max-height: 8rem;
     overflow-y: auto;
-    border-top: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    background: var(--flow-panel);
+    border-top: 1px solid var(--flow-line-strong);
   }
 
   .yaml-diagnostic {
@@ -167,19 +186,19 @@ const StyledWrapper = styled.div`
     padding: 0.125rem 1rem;
     text-align: left;
     font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
 
     &.error .yaml-diagnostic-code {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
     }
 
     &.warning .yaml-diagnostic-code {
-      color: ${(props) => props.theme.colors.text.warning};
+      color: var(--flow-caution);
     }
   }
 
   button.yaml-diagnostic:hover {
-    background: ${(props) => props.theme.sidebar.collection.item.hoverBg};
+    background: var(--flow-accent-wash);
   }
 
   .yaml-diagnostic-message {

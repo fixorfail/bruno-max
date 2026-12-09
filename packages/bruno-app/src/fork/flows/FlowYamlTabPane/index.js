@@ -5,7 +5,7 @@ import get from 'lodash/get';
 import CodeEditor from 'components/CodeEditor';
 import { useTheme } from 'providers/Theme';
 import { usePersistedState } from 'hooks/usePersistedState';
-import { useVerticalSplit } from 'fork/hooks/useVerticalSplit';
+import { useTrailingSplit } from 'fork/hooks/useTrailingSplit';
 import { useAutoSave } from 'fork/hooks/useAutoSave';
 import { useDraftDescribe } from 'fork/hooks/useDraftDescribe';
 import { readFlowSource, saveFlowSource } from '../actions';
@@ -134,12 +134,12 @@ const FlowYamlTabPane = ({ tab }) => {
     key: 'flows-yaml-editor-height',
     default: DEFAULT_EDITOR_HEIGHT
   });
-  const { dragging, dragHeight, dragbarProps } = useVerticalSplit({
+  const { dragging, dragSize, dragbarProps } = useTrailingSplit({
     containerRef: splitRef,
-    height: editorHeight,
-    onHeightChange: setEditorHeight,
-    minTop: MIN_GRAPH_HEIGHT,
-    minBottom: MIN_EDITOR_HEIGHT
+    size: editorHeight,
+    onSizeChange: setEditorHeight,
+    minLeading: MIN_GRAPH_HEIGHT,
+    minTrailing: MIN_EDITOR_HEIGHT
   });
 
   useEffect(() => {
@@ -323,7 +323,7 @@ const FlowYamlTabPane = ({ tab }) => {
           {...dragbarProps}
         />
 
-        <div className="yaml-editor" style={{ height: dragging ? dragHeight : editorHeight }}>
+        <div className="yaml-editor" style={{ height: dragging ? dragSize : editorHeight }}>
           {/**
            * The app's own editor, which §9's step pane also uses, rather than the API-spec panel's:
            * that one hard-codes `height: calc(100vh - 9rem)` on its CodeMirror because it is a

@@ -15,13 +15,17 @@ const StyledWrapper = styled.div`
   gap: 0.25rem;
   overflow-x: auto;
   padding: 0.375rem 1rem;
-  border-bottom: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+  background: var(--flow-panel);
+  border-bottom: 1px solid var(--flow-line);
 
   .suite-label {
     flex: 0 0 auto;
     margin-right: 0.25rem;
-    font-size: 0.7rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    font-size: 0.625rem;
+    font-weight: 500;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--flow-text-3);
   }
 
   .suite-chip {
@@ -32,37 +36,47 @@ const StyledWrapper = styled.div`
     white-space: nowrap;
     padding: 0 0.375rem;
     font-size: 0.7rem;
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
-    color: ${(props) => props.theme.colors.text.muted};
+    font-weight: 600;
+    line-height: 1.375rem;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: var(--flow-text-3);
+    background: var(--flow-sunken);
+    transition: border-color 0.3s var(--flow-ease);
 
     &.is-selected {
       border-color: currentColor;
-      color: ${(props) => props.theme.colors.text.white};
+      color: var(--flow-text);
     }
 
     &.passed {
-      color: ${(props) => props.theme.colors.text.green};
+      color: var(--flow-ok);
+      background: var(--flow-ok-wash);
     }
 
     &.failed,
     &.invalid {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
+      background: var(--flow-danger-wash);
     }
 
     &.cancelled {
-      color: ${(props) => props.theme.colors.text.warning};
+      color: var(--flow-caution);
+      background: var(--flow-warn-wash);
     }
 
     /* 001 §12.6: muted like a flow not reached yet, and dotted so the two read apart. */
     &.skipped {
+      border-color: var(--flow-line-strong);
       border-style: dotted;
     }
 
     /* The flows in flight, which under 003 §2 is more than one at a time — the fact this strip
        exists to show, and the one a progress counter cannot. */
     &.running {
-      color: ${(props) => props.theme.colors.text.white};
+      color: var(--flow-warn);
+      background: var(--flow-warn-wash);
+      border-color: currentColor;
       border-style: dashed;
     }
   }

@@ -4,21 +4,21 @@ const StyledWrapper = styled.span`
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  color: ${(props) => props.theme.colors.text.muted};
+  color: var(--flow-text-2);
 
   .dirty {
-    color: ${(props) => props.theme.colors.text.yellow};
+    color: var(--flow-warn);
   }
 
   .error {
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
   }
 
   .save-state-revert {
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
-    padding: 0.125rem 0.5rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 999px;
+    padding: 0.125rem 0.625rem;
+    color: var(--flow-text-2);
   }
 `;
 

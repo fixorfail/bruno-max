@@ -5,7 +5,7 @@ detail pane and the run history are built on [001](./001-api-flows.md)'s engine 
 what is deliberately deferred. The builder this document left to its own spec is
 [005](./005-api-flow-builder.md), which narrows two rules here and says so in its §9.5.
 **Owner:** Jake Campbell
-**Last revised:** 2026-09-09
+**Last revised:** 2026-12-09
 
 The app surface for [001](./001-api-flows.md): open a `.flow.yml`, see its graph, run it against the
 app's environment and auth, watch it execute, and diagnose a failure down to the attempt that caused
@@ -1279,9 +1279,10 @@ the reader's cursor.
 **Ranks advance left to right; steps sharing a rank stack downward.** A step box carries a name, an
 operation and a status line, so it is three times wider than it is tall. Spending the rank axis on
 the *short* dimension is spending the one that is scarce: a twelve-step flow becomes twelve stacked
-boxes with 220px of empty margin either side, and the graph pushes the step detail (§9) off the
-bottom of the tab in exactly the case — a long flow — where you most want both. Along the wide axis
-the same flow fits in a strip the pane can scroll sideways, and the graph keeps its height.
+boxes with 220px of empty margin either side, and a long flow — the case where you most want to see
+where a step sits — runs off the bottom of the tab. Along the wide axis the same flow fits in a
+strip the pane can scroll sideways. That axis is also the one §9's inspector takes its width from,
+which is the pressure behind §15's zoom and its hidden inspector.
 
 It also matches the direction the thing being drawn runs. A request flows left to right in every
 sequence diagram anyone reading this has seen, and branch-and-rejoin reads as a widening and a
@@ -2020,6 +2021,15 @@ selection** — the click that made the statement is the one that takes it back.
 pane has no close control of its own, and a graph with no way back to nothing-selected is one whose
 §5.3 focus and §5.2 follow can both be entered and never left.
 
+**The pane is an inspector that stands to the right of the graph**, at the tab's full height. It was
+a pane below the graph, which gave it the tab's width and a share of its height — and everything it
+shows is read downward: a list of headers, a table of assertions, a body. Below the graph a response
+was read through a slot a few lines tall while the width beside it stood empty. Beside the graph the
+pane has the height those lists want and takes width instead, which is the axis §5.2 spends on ranks;
+the cost is real, and §15 carries what answers it. With nothing selected the same place holds the
+flow's own settings ([005](./005-api-flow-builder.md) §6.8), so the graph's width does not change
+with the selection.
+
 | Tab | Content |
 |---|---|
 | Request | The materialized request — method, resolved URL, headers, body — as sent (001 §7, §13.2's `requestHeaders`) |
@@ -2150,13 +2160,25 @@ wait, because which attempt's outcomes they show is the question the capture ans
 
 **The split between the graph and the pane is dragged, and remembered.** §5's graph and this pane
 compete for one screen, and which one you want bigger changes with what you are doing — following a
-20-node graph, or reading a response body. A fixed share is wrong for both. The handle clamps so
-neither side can be dragged away entirely, double-click hands the pane back to its default, and the
-size persists across tabs and launches, because re-dragging it for every flow is what a preference
-exists to avoid.
+20-node graph, or reading a response body. A fixed share is wrong for both. The handle between them
+changes the pane's width and clamps so neither side can be dragged away entirely — each keeps 320px
+— double-click hands the pane back to its default of 400px, and the width persists across tabs and
+launches, because re-dragging it for every flow is what a preference exists to avoid.
 
-The stored size is **re-clamped when the window shrinks**: a pane dragged tall in a maximized window
+The stored width is **re-clamped when the window shrinks**: a pane dragged wide in a maximized window
 would otherwise reopen in a small one having eaten the graph, and the graph is what the tab is for.
+
+**A body opens at the width of the tab.** The pane is a column sized for a form, and a body is the
+widest thing a step has. Each body carries a control that opens a view over the graph and the pane
+together, showing the request and the response side by side, either one alone, with line wrapping
+that can be turned off and a copy control per body. It names the step and its outcome, and under the
+bodies it gives the attempt's assertions as a count, naming each one that failed.
+
+It is a view of the attempt the pane is reading, not a second reader: the pane hands down the
+capture it loaded and the way it draws a body, so the two cannot disagree about which attempt is on
+screen. It closes on its own control and on Escape, and that Escape goes no further — the step stays
+selected. Selecting another step or another run closes it, since what it was showing is no longer
+what the pane holds.
 
 **Declared outputs are shown with their values**, as the run's answer to "what did this step
 contribute". This is the inspection counterpart to §5.3's data edges: the edge says a value moves,
@@ -3102,7 +3124,7 @@ packages/bruno-app/src/fork/
   snapshot.js                          # §7.2's persisted run configuration and §4.2's workspace tabs
   jest.setup.js                        # the fork's own test environment — see §12.1
   hooks/
-    useVerticalSplit/index.js          # §9's draggable graph/detail split
+    useTrailingSplit/index.js          # §9's draggable graph/detail split, on either axis
     useAutoSave/index.js               # §4.3's interval save, on the app's own preference
   flows/
     slice.js                           # flows, describe results, run state keyed by flow path
@@ -3138,17 +3160,22 @@ packages/bruno-app/src/fork/
         follow.js                      # §8.2's view, following the step in flight
         apiColors.js                   # §5.1's colour per `apis:` binding
         subflowColors.js               # §5.4's colour per expanded sub-flow
-      StepDetail/index.js
+      Inspector/index.js               # §9's pane beside the graph: its width, header, tabs
+      StepDetail/
+        index.js
+        BodyView/index.js              # §9's wide view of both bodies
       RunControls/index.js
       RunConfiguration/index.js        # §7.2's panel, opened from the run control
       IterationStrip/index.js          # §8.3's per-iteration status chips
       RunSelector/index.js
+    FlowDialogScope/index.js           # the flows look, for a dialog upstream's Modal draws
+    tokens/index.js                    # the flows colours, one set per theme mode
     FlowYamlTabPane/index.js           # §4.3's raw editor
     FlowSourceTabPane/index.js         # §4.5's script and §4.6's fixture, one editing pane
 ```
 
-**`useVerticalSplit` is a deliberate near-duplicate of upstream's `hooks/useDragResize`**, which does
-the same job on the horizontal axis. Widening that hook to take an axis is the better call in a
+**`useTrailingSplit` is a deliberate near-duplicate of upstream's `hooks/useDragResize`**, which does
+the same job on the horizontal axis only. Widening that hook to take an axis is the better call in a
 repository that owns its code, and the wrong one here: it is an upstream edit re-merged at every
 pull, against a few dozen fork-owned lines that never conflict. The two keep the same controlled
 shape — caller owns the persisted value, hook owns the drag state — so reading one teaches the other.
@@ -3448,16 +3475,29 @@ app so that a UI deferral is recorded once rather than in two tables that would 
 | Item | Why not v1 | What it needs |
 |---|---|---|
 | **`--dry-run` in the app** | It arrives with the engine mode it displays: 001 §19.1 has the CLI half in v2 for the same reason, and an app dry-run pane with nothing behind it would show a request the engine never materialized. The premise this row used to carry — that the engine already supports it — was never true, which 001 §18 flags | The engine's dry-run mode first (001 §19.1), then a run mode in the app that materializes without dispatching and a pane showing §9's request tab with no response |
-| **Pan, zoom and a minimap** | §5's graph scrolls at its own size and is deliberately never scaled to fit, which holds for flows of tens of steps. `seed-verified-company` at 18 steps and 63 edges is the largest real flow so far and reads fine by scrolling — so this is scheduled on the strength of where flows are heading, not on a flow that has already failed to fit | A viewport model that keeps §5's no-scale-to-fit rule for the default view, an answer for how the follow-the-running-step behaviour composes with a user-controlled viewport, and a decision on whether §13's `@dagrejs/dagre` grows into React Flow or the viewport is hand-rolled over the existing SVG |
+| **Pan, zoom, fit-to-view and a minimap** | §5's graph scrolls at its own size and is deliberately never scaled to fit, which holds for flows of tens of steps read at the tab's full width. §9's inspector now stands beside the graph and takes that width from it: in a 1280px window the graph is left about 600px, and a three-step flow already scrolls sideways. So this is no longer scheduled only on where flows are heading — the room it was counting on is smaller than it was | A viewport model that keeps §5's no-scale-to-fit rule for the default view, an answer for how the follow-the-running-step behaviour composes with a user-controlled viewport, and a decision on whether §13's `@dagrejs/dagre` grows into React Flow or the viewport is hand-rolled over the existing SVG |
 
 ### 15.2 Wanted, with no release attached
 
 | Item | Why not now | What it needs |
 |---|---|---|
 | **Running one step or a subgraph** | 001 defines execution for a whole flow; a subset needs semantics for what its dependencies resolve to | A definition of partial-run state — probably seeding `steps.*` from a previous run's capture, which is a format question, not a UI one |
-| **Diffing two runs** | §10 makes both runs readable, which is the prerequisite; what to diff (bodies? outputs? timings?) is unclear without watching people use it | A diff model over `StepCapture`, and evidence about which comparison people reach for first |
+| **Diffing two runs** | §10 makes both runs readable, which is the prerequisite, and §9's wide view is a surface two bodies already sit side by side in; what to diff (bodies? outputs? timings? which steps changed status?) is unclear without watching people use it | A diff model over `StepCapture`, and evidence about which comparison people reach for first |
 | **OS-level run notifications** | §4.1 covers the ambient case; an OS notification is a third surface needing a preference, and no Electron `Notification` usage exists in the app to build on | Evidence that flows run long enough for people to leave the app during one |
 | **Opening a `connectors.yml` from its diagnostic** | §6 lists a connector-file diagnostic with its file and line named and no control, because the app has no tab that can open a file that is not a `.flow.yml` | Three things, not one: an electron read guard for a `connectors.yml` under the scope root, a watcher on it so a fix re-validates the flows it serves, and a tab type for a file that is not a `.flow.yml` |
 | **A control for a dependency's `skipReason:`** (001 §9.1) | The depends editor ([005](./005-api-flow-builder.md) §6.2) keeps the key through every edit but shows no control for it, so an author writes it in the YAML tab. The graph has the data: 001's described edge carries `skipReason` | A control on each entry, shown only while `skipped` is checked — 001 §14.3's `skip-reason-without-skipped` is what the other state produces — and an edge label in §5.3 that says which skips the edge accepts |
 | **A control for an output's `default:`** (001 §8.1) | The outputs table ([005](./005-api-flow-builder.md) §6.2) keeps the key when a row's source or path changes, and shows no control for it, so an author writes it in the YAML tab | A cell or row control that takes any YAML value — a string, number, list, mapping or `null` — and keeps `null` apart from "no default"; and 001 §14.3's `output-default-interpolated` shown against it |
 | **Cross-run trends** | §3 excludes analytics, and `.bruno-runs/` is a directory the user prunes by hand (001 §3) rather than a store with a queryable history | A durable run store, which is a different feature from reading artifacts |
+| **Hiding the inspector** | §9's pane is always present beside the graph, as the pane below it was, and its width is dragged rather than dismissed. That was the smaller change to make while the pane moved; it leaves no way to give the drawing the whole tab | A toggle and a key for it, a place to keep the choice beside the width §9 already persists, and an answer for what selecting a step does while the pane is hidden — reopen it, or select without it |
+| **Edge labels on demand** | §5.3 elides a label to the corridor between two ranks and stacks the labels of one pair of steps, which is legible for one or two and dense for three or more. Every label is drawn all the time because the drawing had no notion of a label that is shown for a reason | The full label on the edges of the step under the pointer or selected, with the rest receding as §5.3's focus already makes their edges recede, and a rule for which labels a drawing with nothing focused still shows |
+| **Run progress on the graph and the toolbar** | §8.2 puts a step's state on its node as a word and a halo, and §8.4's summary appears when the run ends. A run of minutes has nothing between the two that says how far along it is | A step's duration and attempt count on its node once it settles, and a `done / total` bar on the toolbar while a run is live — both from events §8 already folds, so no new engine fact |
+| **Keyboard navigation of the graph** | Escape is the only key with a role (§9, [005](./005-api-flow-builder.md) §6.8). Selection moves by pointer, which was enough while the graph was something to look at and is less so now that it is also edited | Arrow keys that move the selection along the edges §5.2 lays out, Enter to move focus into the pane, a key for §9's wide view, and a decision about which of them the builder's own controls ([005](./005-api-flow-builder.md) §5) take first |
+| **Finding a step in the graph** | A flow of tens of steps is found by eye, and the largest real one reads fine that way | A find box matching a step's id, operation and path, which scrolls the match into view with §8.2's follow machinery and selects it — and a decision on whether non-matches recede the way §5.3's unfocused steps do |
+| **Searching, filtering and diffing in the wide body view** | §9's wide view is a wider box for the same two editors; it was built to answer the width, not to add tools | CodeMirror's search in a read-only body, a JSONPath filter over a JSON body, and a diff of one body against the other — the last of which is the *Diffing two runs* row's diff model applied inside one attempt |
+| **Opening a failed run on its failure** | A run that ends red leaves the selection where it was, so the reader finds the failed step on the drawing and opens it. §8.2 follows the step in flight and stops when the run does | Selecting the first failed step when a run ends failed and nothing is selected, on the Assertions tab when an assertion is what failed it — and not when the reader has a step selected, whose choice it would be overriding |
+| **A first-run state for an empty flow** | [005](./005-api-flow-builder.md) §5.1 gives an empty flow one control, *add first request*, and its picker has nothing to offer until an API is bound on the legend — a second control the empty canvas does not point at | An empty state that names the three steps in order — bind an API, add a step, run — each of them the control that does it |
+| **The code editors in the flows colours** | The flows surfaces take their colours from the fork's own tokens, by the theme's mode. `components/CodeEditor` is upstream's and takes its from the app theme, so a body or a script sits in the app's palette inside a pane drawn in the fork's | A CodeMirror theme scoped under the flows surfaces and built from the same tokens, without an edit to upstream's editor ([§12](#12-fork-isolation)) |
+| **An edge's label at the middle of its length** | §5.3 draws a label level, from the middle *waypoint* of its route, which on a route with a bend is the bend. [005](./005-api-flow-builder.md) §5.4's remove control stands on that same point and the label is placed to clear it, so moving one moves both | The midpoint by length along the route for both, and a check that the label of a short, steep edge still clears the boxes at either end |
+| **A dark-mode review of the flows surfaces** | The token sets for both modes were written together and the light one was checked on screen; the dark one, and the dialogs in either, were not | A pass over every flows surface in a dark theme — the graph, the inspector, the wide body view, the dialogs, the YAML and source tabs — and a contrast check of the text tokens against the surfaces they sit on |
+| **A suite view** | A suite's results are spread over the places that each show a part: §4.1's `done / total` in the sidebar, 003 §4's strip of chips above the graph, and one tab per flow. §10 is deliberate that a flow run by a suite lands in its own tab and that no second view of a *run* is built. That leaves the suite itself — which flows it selected, which passed, which were skipped and why, how long each took, what it retried — with no surface that shows it whole | A tab type for a suite ([§12](#12-fork-isolation)'s tab registry), reading §11.2's `readSuite`: the roster with each flow's outcome, counts and duration, the skips with their reasons, `retryOf` as a link to the suite it re-ran, and each row opening that flow's run in its own tab. A history of suites from `listSuites`, as §10's selector is for runs. Nothing derived in the renderer that the engine reports (002-C R4) |
+| **Opening a run or a suite saved elsewhere** | Half of this is built: §10 reads 001 §14.5's directory format, so a `.bruno-runs/` copied from another machine into the scope's own opens as a local run does. What is missing is the other half — the app only lists what is under the scope's `.bruno-runs/`, so a run or a suite directory kept anywhere else cannot be opened, and the reviewer has to know where to copy it to | A way in: a picker that opens a run directory or a suite directory from wherever it is into §10's view, which means `readRun`, `readCapture` and `readSuite` reading from a root that is not the workspace's — §14 settled containment by requiring `scopeRoot`, so the opened location becomes a root of its own rather than an exception to that rule. The run's flow is read from the run's own `flow.yml` (§11.2), since the reviewer's workspace may not hold the flow at all |

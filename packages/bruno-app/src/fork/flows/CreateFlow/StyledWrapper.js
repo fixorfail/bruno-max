@@ -1,10 +1,11 @@
 import styled from 'styled-components';
+import FlowDialogScope from '../FlowDialogScope';
 
-const StyledWrapper = styled.div`
+const StyledWrapper = styled(FlowDialogScope)`
   .flow-spec-list {
     max-height: 12rem;
     overflow-y: auto;
-    border: 1px solid ${(props) => props.theme.modal.input.border};
+    border: 1px solid var(--flow-line-strong);
     border-radius: 3px;
   }
 
@@ -16,7 +17,7 @@ const StyledWrapper = styled.div`
     cursor: pointer;
 
     &:hover {
-      background: ${(props) => props.theme.sidebar.collection.item.hoverBg};
+      background: var(--flow-accent-wash);
     }
   }
 
@@ -24,7 +25,7 @@ const StyledWrapper = styled.div`
      OpenAPI title still has to type the alias in every step that uses it. */
   .flow-spec-alias {
     margin-left: auto;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
   }
 
@@ -37,18 +38,18 @@ const StyledWrapper = styled.div`
 
   .flow-library-hint {
     margin-top: 0.125rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
   }
 
   .flow-spec-empty {
     padding: 0.5rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
   }
 
   .flow-file-extension {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
   }
 `;

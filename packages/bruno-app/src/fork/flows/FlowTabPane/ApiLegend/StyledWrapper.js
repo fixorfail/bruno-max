@@ -16,14 +16,14 @@ const StyledWrapper = styled.div`
   justify-content: flex-end;
   gap: 0.25rem 0.75rem;
   max-width: 60%;
-  padding: 0.25rem 0.5rem;
+  padding: 0.3125rem 0.75rem;
   pointer-events: none;
   font-size: 0.6875rem;
-  color: ${(props) => props.theme.colors.text.muted};
-  background: ${(props) => props.theme.sidebar.collection.item.bg};
-  border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-  border-radius: 4px;
-  opacity: 0.94;
+  color: var(--flow-text);
+  background: var(--flow-glass);
+  border: 1px solid var(--flow-line-strong);
+  border-radius: 999px;
+  box-shadow: var(--flow-shadow);
 
   /* Editable, the key's controls take the pointer and the box between them still does not: it sits
      over the right end of the drawing, where the last step's insert control is, and a click meant
@@ -37,8 +37,10 @@ const StyledWrapper = styled.div`
      flow rather than as the binding its steps call. */
   .flow-legend-title {
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.09em;
     font-size: 0.625rem;
+    font-weight: 500;
+    color: var(--flow-text-3);
   }
 
   .flow-legend-entry {
@@ -50,11 +52,11 @@ const StyledWrapper = styled.div`
 
   button.flow-legend-entry {
     padding: 0 0.25rem;
-    border-radius: 3px;
+    border-radius: 6px;
     cursor: pointer;
 
     &:hover {
-      background: ${(props) => props.theme.sidebar.collection.item.hoverBg};
+      background: var(--flow-accent-wash);
     }
   }
 
@@ -62,17 +64,18 @@ const StyledWrapper = styled.div`
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
-    border-radius: 1px;
+    border-radius: 50%;
   }
 
   .flow-legend-add {
     padding: 0 0.375rem;
+    color: var(--flow-text-2);
     border: 1px dashed currentColor;
-    border-radius: 3px;
+    border-radius: 999px;
     cursor: pointer;
 
     &:hover {
-      color: ${(props) => props.theme.colors.text.purple};
+      color: var(--flow-accent);
     }
   }
 `;

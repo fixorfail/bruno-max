@@ -4,7 +4,7 @@ import find from 'lodash/find';
 import { usePersistedState } from 'hooks/usePersistedState';
 import { addTab } from 'providers/ReduxStore/slices/tabs';
 import { uuid } from 'utils/common';
-import { useVerticalSplit } from 'fork/hooks/useVerticalSplit';
+import { useTrailingSplit } from 'fork/hooks/useTrailingSplit';
 import { useAutoSave } from 'fork/hooks/useAutoSave';
 import { useDraftDescribe } from 'fork/hooks/useDraftDescribe';
 import { useEditModel } from 'fork/hooks/useEditModel';
@@ -18,6 +18,7 @@ import SuiteStrip from './SuiteStrip';
 import RunControls from './RunControls';
 import FlowSettings from './FlowSettings';
 import StepDetail from './StepDetail';
+import { BODY_VIEW_ATTRIBUTE } from './StepDetail/BodyView';
 import StepEditor from './StepEditor';
 import OperationPicker from './OperationPicker';
 import { reachableLibraries, reachableScripts } from './OperationPicker/libraries';
@@ -34,14 +35,15 @@ import StyledWrapper from './StyledWrapper';
  */
 
 /**
- * §9's pane and §5's graph compete for one screen, and which one you want bigger changes with what
+ * §9's panel and §5's graph compete for one screen, and which one you want bigger changes with what
  * you are doing — reading a graph, or reading a response body. The split is dragged rather than
  * fixed, and the size is remembered across tabs and launches because re-dragging it on every flow
- * would be the whole point of a preference.
+ * would be the whole point of a preference. The panel stands beside the graph: a flow runs its ranks
+ * rightward and a body runs downward, so each gets the axis it is read along.
  */
-const MIN_GRAPH_HEIGHT = 120;
-const MIN_DETAIL_HEIGHT = 160;
-const DEFAULT_DETAIL_HEIGHT = 260;
+const MIN_GRAPH_WIDTH = 320;
+const MIN_INSPECTOR_WIDTH = 320;
+const DEFAULT_INSPECTOR_WIDTH = 400;
 
 /**
  * One frozen object for every flow that has no configuration yet — a fresh `{}` per render would be
@@ -290,7 +292,7 @@ const FlowTabPane = ({ tab }) => {
    * 005 §6.8: the active tab of the settings sheet. This pane holds it, because the inputs and
    * exports panels of the graph also select it.
    */
-  const [settingsTab, setSettingsTab] = useState('defaults');
+  const [settingsTab, setSettingsTab] = useState('inputs');
 
   const flows = useSelector((state) => state.flows.flows);
   const flow = find(flows, (entry) => entry.pathname === tab.pathname);
@@ -353,18 +355,19 @@ const FlowTabPane = ({ tab }) => {
     : source?.description || described?.description;
 
   const splitRef = useRef(null);
-  const [detailHeight, setDetailHeight] = usePersistedState({
-    key: 'flows-step-detail-height',
-    default: DEFAULT_DETAIL_HEIGHT
+  const [inspectorWidth, setInspectorWidth] = usePersistedState({
+    key: 'flows-inspector-width',
+    default: DEFAULT_INSPECTOR_WIDTH
   });
-  const { dragging, dragHeight, dragbarProps } = useVerticalSplit({
+  const { dragging, dragSize, dragbarProps } = useTrailingSplit({
+    axis: 'horizontal',
     containerRef: splitRef,
-    height: detailHeight,
-    onHeightChange: setDetailHeight,
-    minTop: MIN_GRAPH_HEIGHT,
-    minBottom: MIN_DETAIL_HEIGHT
+    size: inspectorWidth,
+    onSizeChange: setInspectorWidth,
+    minLeading: MIN_GRAPH_WIDTH,
+    minTrailing: MIN_INSPECTOR_WIDTH
   });
-  const appliedDetailHeight = dragging ? dragHeight : detailHeight;
+  const appliedInspectorWidth = dragging ? dragSize : inspectorWidth;
 
   // §6: `describeFlow` runs when a flow is opened and again on every watcher change, which clears
   // the stored description — so this reloads whenever the file behind the tab moves.
@@ -418,7 +421,7 @@ const FlowTabPane = ({ tab }) => {
   /**
    * 005 §5.2: the step's entry is removed and nothing else — the sequence closes over the gap, and
    * what referenced the step is the engine's to report. A step removed while selected takes the
-   * selection with it, or the pane below would be describing a step that is no longer drawn.
+   * selection with it, or the panel beside it would be describing a step that is no longer drawn.
    */
   const deleteStep = async (stepId) => {
     const result = await dispatch(applyFlowEdit(flow, [{ kind: 'step.remove', id: stepId }]));
@@ -487,7 +490,7 @@ const FlowTabPane = ({ tab }) => {
    * The same binding the YAML tab makes for ⌘S, for the same reason: the app's keybindings have no
    * single-tab `save` action to join, so every editing surface binds its own. Delete removes the
    * selected step while the graph is editable — and only when the key was not meant for a field,
-   * since the pane below is full of them. ⌘Z and ⌘⇧Z are 005 §7.3's structured undo and redo, bound
+   * since the panel beside it is full of them. ⌘Z and ⌘⇧Z are 005 §7.3's structured undo and redo, bound
    * here rather than in the YAML tab, whose ⌘Z is the code editor's own; the two are never ambiguous
    * because a keystroke lands in one tab. A field's own undo is left to the field.
    */
@@ -514,8 +517,10 @@ const FlowTabPane = ({ tab }) => {
     }
 
     // §6.8: clearing the selection is what opens the pane over the flow's own settings, so it has a
-    // key as well as the drawing's background. Not while a dialog is up — Escape is that dialog's.
-    if (event.key === 'Escape' && selectedStep && !inField && !picker && !bindingDialog) {
+    // key as well as the drawing's background. Not while a dialog or the wide body view is up —
+    // Escape is theirs.
+    const inBodyView = Boolean(event.target.closest(`[${BODY_VIEW_ATTRIBUTE}]`));
+    if (event.key === 'Escape' && selectedStep && !inField && !picker && !bindingDialog && !inBodyView) {
       event.preventDefault();
       dispatch(stepSelected({ pathname: flow.pathname, stepId: null }));
     }
@@ -666,7 +671,7 @@ const FlowTabPane = ({ tab }) => {
         />
       ) : null}
 
-      {/* The element the split divides, so the drag clamps against the room the graph and the pane
+      {/* The element the split divides, so the drag clamps against the room the graph and the panel
           actually share rather than against the whole tab. */}
       <div className={`flow-split${dragging ? ' is-dragging' : ''}`} ref={splitRef}>
         {/* §6: a flow that does not parse still opens — an empty graph, its diagnostics anchored,
@@ -732,7 +737,7 @@ const FlowTabPane = ({ tab }) => {
             <div
               className="flow-split-handle"
               role="separator"
-              aria-orientation="horizontal"
+              aria-orientation="vertical"
               title="Drag to resize · double-click to reset"
               data-testid="flow-split-handle"
               {...dragbarProps}
@@ -745,7 +750,7 @@ const FlowTabPane = ({ tab }) => {
                 flow={flow}
                 source={source}
                 description={description}
-                height={appliedDetailHeight}
+                width={appliedInspectorWidth}
                 tab={settingsTab}
                 onSelectTab={setSettingsTab}
               />
@@ -755,7 +760,7 @@ const FlowTabPane = ({ tab }) => {
                 flow={flow}
                 source={source}
                 stepId={selectedStep}
-                height={appliedDetailHeight}
+                width={appliedInspectorWidth}
                 scripts={scripts}
                 onOpenDocument={(position) => openDocumentAt(position)}
                 onPickOperation={() => setPicker({ replace: selectedStep })}
@@ -782,7 +787,7 @@ const FlowTabPane = ({ tab }) => {
                 onExpandSubflow={
                   expandedSubflows.includes(selectedStep) ? undefined : () => toggleSubflow(selectedStep)
                 }
-                height={appliedDetailHeight}
+                width={appliedInspectorWidth}
               />
             ) : null}
           </>

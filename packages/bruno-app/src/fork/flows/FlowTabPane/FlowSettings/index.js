@@ -41,7 +41,8 @@ import VarsSection from './VarsSection';
  * pane is the only control that writes it, so the skip has one place in the UI.
  */
 
-const TABS = ['defaults', 'runs', 'inputs', 'exports'];
+// What the flow takes and gives first, then how it runs; the per-step defaults are the least visited.
+const TABS = ['inputs', 'exports', 'runs', 'defaults'];
 
 /** The block that each tab writes. The header shows it, as the step editor shows the operation. */
 const HEADINGS = { defaults: 'config:', runs: 'meta.skip: · config:', inputs: 'params: · vars:', exports: 'exports:' };
@@ -100,7 +101,7 @@ const NumberField = ({ label, value, testId, placeholder, onCommit }) => (
   />
 );
 
-const FlowSettings = ({ flow, source, description, height, tab, onSelectTab }) => {
+const FlowSettings = ({ flow, source, description, width, tab, onSelectTab }) => {
   const dispatch = useDispatch();
   const { displayedTheme } = useTheme();
   const preferences = useSelector((state) => state.app.preferences);
@@ -160,7 +161,7 @@ const FlowSettings = ({ flow, source, description, height, tab, onSelectTab }) =
 
   return (
     <StyledWrapper
-      height={height}
+      width={width}
       testId="flow-settings"
       header={header}
       tabs={config ? TABS : []}

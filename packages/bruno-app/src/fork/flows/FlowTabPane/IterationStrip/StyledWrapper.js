@@ -9,38 +9,48 @@ const StyledWrapper = styled.div`
   gap: 0.25rem;
   overflow-x: auto;
   padding: 0.375rem 1rem;
-  border-bottom: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+  background: var(--flow-panel);
+  border-bottom: 1px solid var(--flow-line);
 
   .iteration-chip {
     flex: 0 0 auto;
     min-width: 1.5rem;
     padding: 0 0.25rem;
     font-size: 0.7rem;
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
-    color: ${(props) => props.theme.colors.text.muted};
+    font-weight: 600;
+    line-height: 1.375rem;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: var(--flow-text-3);
+    background: var(--flow-sunken);
+    transition: border-color 0.3s var(--flow-ease);
 
     &.is-selected {
       border-color: currentColor;
-      color: ${(props) => props.theme.colors.text.white};
+      color: var(--flow-text);
     }
 
     &.passed {
-      color: ${(props) => props.theme.colors.text.green};
+      color: var(--flow-ok);
+      background: var(--flow-ok-wash);
     }
 
     &.failed {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
+      background: var(--flow-danger-wash);
     }
 
     &.cancelled {
-      color: ${(props) => props.theme.colors.text.warning};
+      color: var(--flow-caution);
+      background: var(--flow-warn-wash);
     }
 
     /* The rows in flight, which under a parallel dataset is more than one at a time — the fact the
        strip exists to show. */
     &.running {
-      color: ${(props) => props.theme.colors.text.white};
+      color: var(--flow-warn);
+      background: var(--flow-warn-wash);
+      border-color: currentColor;
       border-style: dashed;
     }
   }

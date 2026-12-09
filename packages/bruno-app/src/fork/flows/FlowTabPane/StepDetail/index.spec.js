@@ -691,6 +691,84 @@ describe('StepDetail', () => {
   });
 
   /**
+   * The inspector is a column sized for a form, and a body is the widest thing a step has. The wide
+   * view shows the request and the response of the attempt the inspector is reading, side by side.
+   */
+  describe('the wide body view', () => {
+    const exchange = {
+      request: {
+        method: 'POST',
+        url: 'https://x/pay',
+        body: { kind: 'text', contentType: 'application/json', text: '{"amount":100}' }
+      },
+      response: {
+        status: 200,
+        statusText: 'OK',
+        responseTimeMs: 12,
+        body: { kind: 'text', contentType: 'application/json', text: '{"id":"pay_1"}' }
+      },
+      assertions: [
+        { expr: 'status eq 200', passed: true, actual: 200, expected: 200 },
+        { expr: '$.id eq pay_2', passed: false, actual: 'pay_1', expected: 'pay_2' }
+      ]
+    };
+
+    const openWideView = async () => {
+      window.ipcRenderer.invoke.mockResolvedValue(exchange);
+      renderPane({ iteration: undefined });
+      fireEvent.click(await screen.findByTestId('flow-step-body-expand-response'));
+    };
+
+    it('opens on both bodies, each named by its call', async () => {
+      await openWideView();
+
+      expect(screen.getByTestId('flow-body-view-pane-request')).toHaveTextContent('POST https://x/pay');
+      expect(screen.getByTestId('flow-body-view-pane-request')).toHaveTextContent('"amount": 100');
+      expect(screen.getByTestId('flow-body-view-pane-response')).toHaveTextContent('200 OK');
+      expect(screen.getByTestId('flow-body-view-pane-response')).toHaveTextContent('"id": "pay_1"');
+    });
+
+    it('shows one body when one is chosen', async () => {
+      await openWideView();
+      fireEvent.click(screen.getByTestId('flow-body-view-show-request'));
+
+      expect(screen.getByTestId('flow-body-view-pane-request')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-body-view-pane-response')).not.toBeInTheDocument();
+    });
+
+    it('names the assertion that failed beside the bodies', async () => {
+      await openWideView();
+
+      const verdict = screen.getByTestId('flow-body-view-assertions');
+      expect(verdict).toHaveTextContent('1 of 2 passed');
+      expect(verdict).toHaveTextContent('$.id eq pay_2');
+      expect(verdict).not.toHaveTextContent('status eq 200');
+    });
+
+    it('closes on Escape without passing the key on', async () => {
+      const onKeyDown = jest.fn();
+      document.addEventListener('keydown', onKeyDown);
+      await openWideView();
+
+      fireEvent.keyDown(screen.getByTestId('flow-body-view-close'), { key: 'Escape' });
+      document.removeEventListener('keydown', onKeyDown);
+
+      expect(screen.queryByTestId('flow-body-view')).not.toBeInTheDocument();
+      expect(onKeyDown).not.toHaveBeenCalled();
+    });
+
+    it('copies the body as it is drawn', async () => {
+      const writeText = jest.fn().mockResolvedValue();
+      Object.assign(navigator, { clipboard: { writeText } });
+      await openWideView();
+
+      fireEvent.click(screen.getByTestId('flow-body-view-copy-request'));
+
+      expect(writeText).toHaveBeenCalledWith(JSON.stringify({ amount: 100 }, null, 2));
+    });
+  });
+
+  /**
    * §9's bodies opened at a fixed height, which is wrong for exactly the captures worth opening: a
    * large response read through a box sized for a small one, inside a pane that also scrolls.
    */

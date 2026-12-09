@@ -11,20 +11,26 @@ const StyledWrapper = styled.div`
     display: flex;
     flex-direction: column;
     gap: 0.125rem;
-    border-right: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    border-right: 1px solid var(--flow-line-strong);
     padding-right: 0.5rem;
     overflow: auto;
 
     button {
       text-align: left;
-      padding: 0.25rem 0.5rem;
-      border-radius: 3px;
+      padding: 0.3125rem 0.625rem;
+      border-radius: 9px;
       font-size: 0.8125rem;
-      color: ${(props) => props.theme.colors.text.muted};
+      color: var(--flow-text-2);
+      transition: background-color 0.3s var(--flow-ease), color 0.3s var(--flow-ease);
+
+      &:hover {
+        color: var(--flow-text);
+      }
 
       &.active {
-        color: ${(props) => props.theme.colors.text.subtext2};
-        background: ${(props) => props.theme.sidebar.collection.item.bg};
+        font-weight: 500;
+        color: var(--flow-accent);
+        background: var(--flow-accent-wash);
       }
     }
 
@@ -32,8 +38,8 @@ const StyledWrapper = styled.div`
     .picker-libraries {
       margin-top: 0.5rem;
       padding-top: 0.5rem;
-      border-top: 1px solid ${(props) => props.theme.border.border0};
-      border-radius: 0 0 3px 3px;
+      border-top: 1px solid var(--flow-line);
+      border-radius: 0 0 9px 9px;
     }
   }
 
@@ -66,13 +72,14 @@ const StyledWrapper = styled.div`
     column-gap: 0.5rem;
     align-items: baseline;
     text-align: left;
-    padding: 0.375rem 0.5rem;
-    border-radius: 3px;
+    padding: 0.5rem 0.625rem;
+    border-radius: 10px;
     font-size: 0.8125rem;
+    transition: background-color 0.3s var(--flow-ease);
 
     &:hover:not(:disabled),
     &:focus-visible {
-      background: ${(props) => props.theme.sidebar.collection.item.bg};
+      background: var(--flow-accent-wash);
       outline: none;
     }
 
@@ -87,15 +94,15 @@ const StyledWrapper = styled.div`
   }
 
   .picker-method {
-    font-family: monospace;
+    font-family: var(--flow-mono);
     font-size: 0.6875rem;
     font-weight: 600;
     text-transform: uppercase;
-    color: ${(props) => props.theme.colors.text.purple};
+    color: var(--flow-accent);
   }
 
   .picker-path {
-    font-family: monospace;
+    font-family: var(--flow-mono);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -104,7 +111,7 @@ const StyledWrapper = styled.div`
   .picker-summary {
     grid-column: 2;
     font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -116,19 +123,19 @@ const StyledWrapper = styled.div`
     text-transform: uppercase;
     letter-spacing: 0.04em;
     border: 1px solid currentColor;
-    border-radius: 2px;
-    padding: 0 0.25rem;
+    border-radius: 999px;
+    padding: 0 0.375rem;
   }
 
   .picker-empty,
   .picker-error {
     padding: 0.5rem;
     font-size: 0.8125rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .picker-error {
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
   }
 `;
 

@@ -4,6 +4,7 @@ import { useFormik } from 'formik';
 import * as Yup from 'yup';
 import toast from 'react-hot-toast';
 import Modal from 'components/Modal';
+import FlowDialogScope from '../FlowDialogScope';
 import { validateName, validateNameError } from 'utils/common/regex';
 import { createFlowFolder } from '../actions';
 
@@ -48,39 +49,41 @@ const CreateFlowFolder = ({ scope, parent, onCreated, onClose }) => {
   });
 
   return (
-    <Modal
-      size="sm"
-      title="New Folder"
-      confirmText={submitting ? 'Creating…' : 'Create'}
-      confirmDisabled={submitting}
-      handleConfirm={formik.handleSubmit}
-      handleCancel={onClose}
-      dataTestId="create-flow-folder"
-    >
-      <form className="bruno-form" onSubmit={(event) => event.preventDefault()}>
-        <label htmlFor="create-flow-folder-name" className="block font-semibold">
-          Folder Name
-        </label>
-        <input
-          id="create-flow-folder-name"
-          type="text"
-          name="folderName"
-          autoFocus
-          className="block textbox mt-2 w-full"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck="false"
-          data-testid="create-flow-folder-name"
-          onChange={formik.handleChange}
-          onBlur={formik.handleBlur}
-          value={formik.values.folderName}
-        />
-        {formik.touched.folderName && formik.errors.folderName ? (
-          <div className="text-red-500">{formik.errors.folderName}</div>
-        ) : null}
-      </form>
-    </Modal>
+    <FlowDialogScope>
+      <Modal
+        size="sm"
+        title="New Folder"
+        confirmText={submitting ? 'Creating…' : 'Create'}
+        confirmDisabled={submitting}
+        handleConfirm={formik.handleSubmit}
+        handleCancel={onClose}
+        dataTestId="create-flow-folder"
+      >
+        <form className="bruno-form" onSubmit={(event) => event.preventDefault()}>
+          <label htmlFor="create-flow-folder-name" className="block font-semibold">
+            Folder Name
+          </label>
+          <input
+            id="create-flow-folder-name"
+            type="text"
+            name="folderName"
+            autoFocus
+            className="block textbox mt-2 w-full"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck="false"
+            data-testid="create-flow-folder-name"
+            onChange={formik.handleChange}
+            onBlur={formik.handleBlur}
+            value={formik.values.folderName}
+          />
+          {formik.touched.folderName && formik.errors.folderName ? (
+            <div className="text-red-500">{formik.errors.folderName}</div>
+          ) : null}
+        </form>
+      </Modal>
+    </FlowDialogScope>
   );
 };
 

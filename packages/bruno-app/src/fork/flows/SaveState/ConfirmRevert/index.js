@@ -1,5 +1,6 @@
 import { IconAlertTriangle } from '@tabler/icons';
 import Modal from 'components/Modal';
+import FlowDialogScope from '../../FlowDialogScope';
 import Button from 'ui/Button';
 import Portal from 'ui/Portal';
 
@@ -16,31 +17,33 @@ import Portal from 'ui/Portal';
  */
 const ConfirmRevert = ({ name, onCancel, onRevert }) => (
   <Portal>
-    <Modal
-      size="md"
-      title="Revert changes"
-      closeModalFadeTimeout={150}
-      handleCancel={onCancel}
-      hideFooter={true}
-      dataTestId="confirm-flow-revert"
-    >
-      <div className="flex items-center font-normal">
-        <IconAlertTriangle size={32} strokeWidth={1.5} className="text-yellow-600" />
-        <h1 className="ml-2 text-lg font-medium">Hold on..</h1>
-      </div>
-      <div className="font-normal mt-4">
-        This discards every change made to <span className="font-medium">{name}</span> since it was opened.
-      </div>
+    <FlowDialogScope>
+      <Modal
+        size="md"
+        title="Revert changes"
+        closeModalFadeTimeout={150}
+        handleCancel={onCancel}
+        hideFooter={true}
+        dataTestId="confirm-flow-revert"
+      >
+        <div className="flex items-center font-normal">
+          <IconAlertTriangle size={32} strokeWidth={1.5} className="text-yellow-600" />
+          <h1 className="ml-2 text-lg font-medium">Hold on..</h1>
+        </div>
+        <div className="font-normal mt-4">
+          This discards every change made to <span className="font-medium">{name}</span> since it was opened.
+        </div>
 
-      <div className="flex justify-end gap-2 mt-6">
-        <Button color="secondary" variant="ghost" onClick={onCancel}>
-          Cancel
-        </Button>
-        <Button color="danger" onClick={onRevert} data-testid="confirm-flow-revert-discard">
-          Revert
-        </Button>
-      </div>
-    </Modal>
+        <div className="flex justify-end gap-2 mt-6">
+          <Button color="secondary" variant="ghost" onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button color="danger" onClick={onRevert} data-testid="confirm-flow-revert-discard">
+            Revert
+          </Button>
+        </div>
+      </Modal>
+    </FlowDialogScope>
   </Portal>
 );
 

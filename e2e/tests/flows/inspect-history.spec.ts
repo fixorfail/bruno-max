@@ -82,6 +82,46 @@ test.describe('U4 — inspection and history', () => {
     });
   });
 
+  test('U4.1b opens both bodies of a step side by side at the width of the tab', async ({ pageWithUserData: page }) => {
+    const { flows } = buildCommonLocators(page);
+
+    await openFlowsSection(page);
+    await openFlow(page, 'linear.flow.yml');
+    await runFlow(page);
+    await selectStep(page, 'create_order');
+    await openStepTab(page, 'response');
+
+    await test.step('the wide view names each call and shows its body', async () => {
+      await flows.detail.expandBody('response').click();
+
+      await expect(flows.detail.wideViewPane('request')).toContainText('POST http://localhost:8081/api/echo/json');
+      await expect(flows.detail.wideViewPane('request')).toContainText('web-checkout');
+      await expect(flows.detail.wideViewPane('response')).toContainText('200');
+      await expect(flows.detail.wideViewPane('response')).toContainText('web-checkout');
+    });
+
+    await test.step('it is wider than the inspector it was opened from', async () => {
+      const view = await flows.detail.wideView().boundingBox();
+      const inspector = await flows.detail.root().boundingBox();
+
+      expect(view!.width).toBeGreaterThan(inspector!.width);
+    });
+
+    await test.step('one body can take the whole width', async () => {
+      await flows.detail.wideViewShow('response').click();
+
+      await expect(flows.detail.wideViewPane('request')).toHaveCount(0);
+      await expect(flows.detail.wideViewPane('response')).toBeVisible();
+    });
+
+    await test.step('Escape closes the view and leaves the step selected', async () => {
+      await page.keyboard.press('Escape');
+
+      await expect(flows.detail.wideView()).toHaveCount(0);
+      await expect(flows.detail.step()).toHaveText('create_order');
+    });
+  });
+
   test('U4.1a clears the selection when the selected step is clicked again', async ({ pageWithUserData: page }) => {
     const { flows } = buildCommonLocators(page);
 

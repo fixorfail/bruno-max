@@ -1,23 +1,73 @@
 import styled from 'styled-components';
+import { flowControls, flowVars } from '../tokens';
 
 const StyledWrapper = styled.div`
+  ${flowVars}
+  ${flowControls}
   display: flex;
   flex-direction: column;
   height: 100%;
   overflow: hidden;
+  color: var(--flow-text);
+  background: var(--flow-canvas);
 
   .flow-toolbar {
     display: flex;
     align-items: center;
-    gap: 1rem;
+    gap: 0.625rem;
     padding: 0.375rem 1rem;
     font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
+    background: var(--flow-panel);
+    border-bottom: 1px solid var(--flow-line);
 
     label {
       display: inline-flex;
       align-items: center;
-      gap: 0.25rem;
+      gap: 0.375rem;
+    }
+
+    /* A toggle is drawn as a chip that is lit while it is on. The checkbox stays in the markup and
+       keeps the keyboard and the accessible name; only its box is not drawn. */
+    label:has(> input[type='checkbox']) {
+      position: relative;
+      padding: 0.25rem 0.625rem;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: background-color 0.3s var(--flow-ease), color 0.3s var(--flow-ease);
+
+      &:hover {
+        color: var(--flow-text);
+      }
+
+      &:has(> input:checked) {
+        font-weight: 500;
+        color: var(--flow-accent);
+        background: var(--flow-accent-wash);
+      }
+
+      &:has(> input:focus-visible) {
+        box-shadow: 0 0 0 2px var(--flow-accent);
+      }
+
+      /* Over the whole chip, so a click anywhere on it lands on the checkbox itself. */
+      input {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        margin: 0;
+        opacity: 0;
+        cursor: pointer;
+      }
+    }
+
+    select {
+      padding: 0.1875rem 0.5rem;
+      color: var(--flow-text);
+      background: var(--flow-sunken);
+      border: 1px solid var(--flow-line-strong);
+      border-radius: 7px;
     }
   }
 
@@ -26,9 +76,9 @@ const StyledWrapper = styled.div`
      more control on it. */
   .flow-run-origin {
     padding: 0.0625rem 0.375rem;
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    border: 1px solid var(--flow-line-strong);
     border-radius: 999px;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     white-space: nowrap;
     cursor: default;
   }
@@ -39,9 +89,9 @@ const StyledWrapper = styled.div`
     overflow: hidden;
     text-overflow: ellipsis;
     padding: 0.0625rem 0.375rem;
-    border: 1px dotted ${(props) => props.theme.sidebar.collection.item.focusBorder};
+    border: 1px dotted var(--flow-line-strong);
     border-radius: 999px;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     white-space: nowrap;
     cursor: default;
   }
@@ -58,14 +108,20 @@ const StyledWrapper = styled.div`
   }
 
   .flow-designer-readonly {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .flow-designer-save,
   .flow-designer-edit {
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 3px;
-    padding: 0.125rem 0.5rem;
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 7px;
+    padding: 0.1875rem 0.625rem;
+    color: var(--flow-text);
+    transition: border-color 0.3s var(--flow-ease);
+
+    &:hover:not(:disabled) {
+      border-color: var(--flow-accent);
+    }
 
     &:disabled {
       opacity: 0.5;
@@ -77,45 +133,64 @@ const StyledWrapper = styled.div`
   .flow-error {
     padding: 0.5rem 1rem;
     font-size: 0.75rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .flow-error {
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
   }
 
-  /* Graph over step detail, with the handle between them. This is the box the drag clamps against,
-     so the toolbar and the diagnostics sit outside it and never count toward either minimum. */
+  /* Graph beside the inspector, with the handle between them. This is the box the drag clamps
+     against, so the toolbar and the diagnostics sit outside it and never count toward either
+     minimum. */
   .flow-split {
+    /* The containing block of the wide body view, which the step record opens over both panes. */
+    position: relative;
     display: flex;
-    flex-direction: column;
     flex: 1;
     min-height: 0;
+    background: var(--flow-canvas);
   }
 
+  /* The target is wider than the grip it draws: 4px is too narrow to catch, and a wide bar would
+     read as a border between the canvas and the panel that floats on it. */
   .flow-split-handle {
+    position: relative;
     flex: 0 0 auto;
-    height: 5px;
-    cursor: row-resize;
-    background: ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    opacity: 0.35;
-    transition: opacity 0.1s ease-in-out;
+    width: 10px;
+    cursor: col-resize;
 
-    &:hover {
+    &::after {
+      content: '';
+      position: absolute;
+      top: 50%;
+      left: 3px;
+      width: 4px;
+      height: 40px;
+      margin-top: -20px;
+      border-radius: 2px;
+      background: var(--flow-edge);
+      opacity: 0.5;
+      transition: opacity 0.3s var(--flow-ease), background-color 0.3s var(--flow-ease);
+    }
+
+    &:hover::after {
       opacity: 1;
+      background: var(--flow-accent);
     }
   }
 
-  /* While dragging, the cursor outruns the 5px target — the whole pane holds the gesture's cursor,
-     and text selection under it would otherwise turn the drag into a highlight. */
+  /* While dragging, the cursor outruns the target — the whole pane holds the gesture's cursor, and
+     text selection under it would otherwise turn the drag into a highlight. */
   &.is-dragging,
   .flow-split.is-dragging {
-    cursor: row-resize;
+    cursor: col-resize;
     user-select: none;
   }
 
-  .flow-split.is-dragging .flow-split-handle {
+  .flow-split.is-dragging .flow-split-handle::after {
     opacity: 1;
+    background: var(--flow-accent);
   }
 
   .flow-diagnostics {
@@ -123,6 +198,8 @@ const StyledWrapper = styled.div`
     font-size: 0.75rem;
     max-height: 10rem;
     overflow: auto;
+    background: var(--flow-panel);
+    border-bottom: 1px solid var(--flow-line);
   }
 
   .diagnostic-counts {
@@ -132,15 +209,15 @@ const StyledWrapper = styled.div`
 
     /* The run's own, which are neither the file's errors nor its warnings. */
     .run-diagnostics-label {
-      color: ${(props) => props.theme.colors.text.muted};
+      color: var(--flow-text-2);
     }
 
     .error {
-      color: ${(props) => props.theme.colors.text.danger};
+      color: var(--flow-danger);
     }
 
     .warning {
-      color: ${(props) => props.theme.colors.text.warning};
+      color: var(--flow-caution);
     }
   }
 
@@ -148,15 +225,15 @@ const StyledWrapper = styled.div`
     display: flex;
     gap: 0.5rem;
     padding: 0.0625rem 0;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
   }
 
   .diagnostic.error .diagnostic-code {
-    color: ${(props) => props.theme.colors.text.danger};
+    color: var(--flow-danger);
   }
 
   .diagnostic.warning .diagnostic-code {
-    color: ${(props) => props.theme.colors.text.warning};
+    color: var(--flow-caution);
   }
 
   /* A control rather than a label: it opens §4.3's editor on the line, which is where §6 puts the
@@ -166,7 +243,7 @@ const StyledWrapper = styled.div`
     border-bottom: 1px dotted currentColor;
 
     &:hover {
-      color: ${(props) => props.theme.colors.text.white};
+      color: var(--flow-text);
     }
   }
 
@@ -176,8 +253,15 @@ const StyledWrapper = styled.div`
   .flow-warnings {
     position: relative;
     margin-left: auto;
-    color: ${(props) => props.theme.colors.text.warning};
+    color: var(--flow-caution);
     cursor: default;
+  }
+
+  /* One push to the end of the row, not two: after the save state the count follows it directly, or
+     the two auto margins split the spare room and strand the save state in the middle. */
+  .flow-designer-state ~ .flow-warnings,
+  .flow-designer-readonly ~ .flow-warnings {
+    margin-left: 0;
   }
 
   .flow-warnings-count {
@@ -200,10 +284,10 @@ const StyledWrapper = styled.div`
        whose room is the thing this whole arrangement is protecting. */
     max-width: min(32rem, 80vw);
     padding: 0.5rem 0.75rem;
-    background: ${(props) => props.theme.sidebar.collection.item.bg};
-    border: 1px solid ${(props) => props.theme.sidebar.collection.item.focusBorder};
-    border-radius: 4px;
-    box-shadow: 0 4px 12px rgb(0 0 0 / 25%);
+    background: var(--flow-raised);
+    border: 1px solid var(--flow-line-strong);
+    border-radius: 12px;
+    box-shadow: var(--flow-shadow);
   }
 
   /* Focus as well as hover, so the list is reachable from the keyboard rather than pointer-only. */

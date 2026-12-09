@@ -7,7 +7,8 @@ import {
   layoutGraph,
   layoutInputsPanel,
   layoutSlotLane,
-  layoutStages
+  layoutStages,
+  midpointOf
 } from './layout';
 import { assignApiColors } from './apiColors';
 import { assignSubflowColors } from './subflowColors';
@@ -155,8 +156,14 @@ const edgeLabel = (edge) => {
  *
  * Rows are counted over the edges actually being drawn, so hiding data edges closes the gaps rather
  * than leaving a `[failed]` floating a line above where it belongs.
+ *
+ * **A label is level, whatever its edge does.** Set along the path it turned with it: on an edge
+ * that drops a rank in a short corridor the text ran down a slope and round a corner, and a stack of
+ * three did so on top of itself. The middle of the route is the one point the label needs, and the
+ * text is drawn straight from there. The first line stands clear of that point by more than the
+ * radius of the control an editable edge carries on it (005 §5.4), so the two never share a spot.
  */
-const LABEL_BASELINE = -4;
+const LABEL_BASELINE = -9;
 const LABEL_ROW = -11;
 
 /**
@@ -238,16 +245,20 @@ const RING_PAD = 4;
  *
  * `NODE_BOX_RADIUS` matches the box's own `rx`, so the strip's left corners follow the box rather
  * than poking out of it — the right edge stays square because it meets the box's fill, not its edge.
+ *
+ * The strip is narrower than the corner, so its right edge meets the corner's arc below the top of
+ * the box: `PRE_STRIP_INSET` is how far below, from the circle the corner is cut from.
  */
 const PRE_STRIP_WIDTH = 6;
-const NODE_BOX_RADIUS = 4;
+const NODE_BOX_RADIUS = 12;
+const PRE_STRIP_INSET = NODE_BOX_RADIUS - Math.sqrt(NODE_BOX_RADIUS ** 2 - (NODE_BOX_RADIUS - PRE_STRIP_WIDTH) ** 2);
 
 const preStripPath = (height) =>
-  `M ${NODE_BOX_RADIUS},0`
-  + ` H ${PRE_STRIP_WIDTH} V ${height} H ${NODE_BOX_RADIUS}`
+  `M ${PRE_STRIP_WIDTH},${PRE_STRIP_INSET}`
+  + ` V ${height - PRE_STRIP_INSET}`
   + ` A ${NODE_BOX_RADIUS},${NODE_BOX_RADIUS} 0 0 1 0,${height - NODE_BOX_RADIUS}`
   + ` V ${NODE_BOX_RADIUS}`
-  + ` A ${NODE_BOX_RADIUS},${NODE_BOX_RADIUS} 0 0 1 ${NODE_BOX_RADIUS},0 Z`;
+  + ` A ${NODE_BOX_RADIUS},${NODE_BOX_RADIUS} 0 0 1 ${PRE_STRIP_WIDTH},${PRE_STRIP_INSET} Z`;
 
 /**
  * Where §5.4's expansion hint sits below its node: clear of the box, and inside both the 32px gap
@@ -270,7 +281,7 @@ const STAGE_LABEL_BASELINE = -(GRAPH_MARGIN + 4);
  * its foot puts two corners outside the border it is supposed to sit inside — which reads as a
  * rendering fault at every node rather than as a bar. The radius is the box's own.
  */
-const NODE_RADIUS = 4;
+const NODE_RADIUS = NODE_BOX_RADIUS;
 
 const footerPath = (node) => {
   const top = node.height - NODE_FOOTER_HEIGHT;
@@ -317,7 +328,7 @@ const isInFlight = (state, running) => running && IN_FLIGHT_STATES.has(state?.st
  * SVG user space `px` *is* the user unit, so carrying one changes nothing but validity.
  */
 const HALO_PAD = 5;
-const HALO_RADIUS = 8;
+const HALO_RADIUS = NODE_BOX_RADIUS + HALO_PAD;
 /** Lit fraction of the outline — enough arc to read as one travelling light, not a moving border. */
 const HALO_LIT = 0.3;
 
@@ -753,7 +764,7 @@ const FlowGraph = ({
               data-testid="flow-inputs"
               {...panelProps('inputs')}
             >
-              <rect className="panel-box" width={inputs.width} height={inputs.height} rx="4" />
+              <rect className="panel-box" width={inputs.width} height={inputs.height} rx={NODE_BOX_RADIUS} />
               <foreignObject x="0" y="0" width={inputs.width} height={inputs.height}>
                 <div className="panel-body" xmlns="http://www.w3.org/1999/xhtml">
                   <div className="panel-title">{onParamChange ? 'Inputs' : 'Inputs · as run'}</div>
@@ -831,7 +842,7 @@ const FlowGraph = ({
               data-testid="flow-exports"
               {...panelProps('exports')}
             >
-              <rect className="panel-box" width={exportsPanel.width} height={exportsPanel.height} rx="4" />
+              <rect className="panel-box" width={exportsPanel.width} height={exportsPanel.height} rx={NODE_BOX_RADIUS} />
               <foreignObject x="0" y="0" width={exportsPanel.width} height={exportsPanel.height}>
                 <div className="panel-body" xmlns="http://www.w3.org/1999/xhtml">
                   <div className="panel-title">Exports</div>
@@ -893,7 +904,7 @@ const FlowGraph = ({
               y={band.y}
               width={band.width}
               height={band.height}
-              rx="8"
+              rx={NODE_BOX_RADIUS + BAND_PAD / 2}
               fill={band.color}
               stroke={band.color}
               data-testid={`flow-subflow-band-${band.id}`}
@@ -910,7 +921,7 @@ const FlowGraph = ({
             return (
               <g
                 key={`${edge.from}-${edge.to}-${edge.kind}-${index}`}
-                className={`${edgeClassName(edge)}${unproduced ? ' edge-unproduced' : ''}${litEdge(edge) ? '' : ' dimmed'}`}
+                className={`${edgeClassName(edge)}${unproduced ? ' edge-unproduced' : ''}${isInFlight(nodeStates[edge.to], running) ? ' edge-flowing' : ''}${litEdge(edge) ? '' : ' dimmed'}`}
                 data-testid={
                   edge.slot ? `flow-edge-${edge.kind}-${edge.slot}-${edge.step}` : `flow-edge-${edge.kind}-${edge.from}-${edge.to}`
                 }
@@ -920,22 +931,25 @@ const FlowGraph = ({
                 {title ? <title>{title}</title> : null}
                 <path d={edge.path} markerEnd="url(#flow-arrow)" />
                 {shown ? (
-                  <text className="edge-label" textAnchor="middle" dy={LABEL_BASELINE + rows[index] * LABEL_ROW}>
-                    <textPath href={`#edge-path-${index}`} startOffset="50%">
-                      {unproduced ? (
-                        <>
-                          <tspan className="edge-mark" dx={MARK_OFFSET}>
-                            ✗
-                          </tspan>
-                          <tspan dx={MARK_GAP}>{shown}</tspan>
-                        </>
-                      ) : (
-                        shown
-                      )}
-                    </textPath>
+                  <text
+                    className="edge-label"
+                    textAnchor="middle"
+                    x={midpointOf(edge.points).x}
+                    y={midpointOf(edge.points).y}
+                    dy={LABEL_BASELINE + rows[index] * LABEL_ROW}
+                  >
+                    {unproduced ? (
+                      <>
+                        <tspan className="edge-mark" dx={MARK_OFFSET}>
+                          ✗
+                        </tspan>
+                        <tspan dx={MARK_GAP}>{shown}</tspan>
+                      </>
+                    ) : (
+                      shown
+                    )}
                   </text>
                 ) : null}
-                <path id={`edge-path-${index}`} d={edge.path} className="edge-path-anchor" />
               </g>
             );
           })}
@@ -947,7 +961,7 @@ const FlowGraph = ({
               transform={`translate(${slot.x}, ${slot.y})`}
               data-testid={`flow-slot-${slot.name}`}
             >
-              <rect width={slot.width} height={slot.height} rx="4" />
+              <rect width={slot.width} height={slot.height} rx="8" />
               <text x={slot.width / 2} y={slot.height / 2} textAnchor="middle" dominantBaseline="middle">
                 ⌸
               </text>
@@ -1016,7 +1030,7 @@ const FlowGraph = ({
                     y={-RING_PAD}
                     width={node.width + RING_PAD * 2}
                     height={node.height + RING_PAD * 2}
-                    rx="8"
+                    rx={NODE_BOX_RADIUS + RING_PAD}
                     stroke={subflowColors.get(node.id)}
                     data-testid={`flow-subflow-ring-${node.id}`}
                   />
@@ -1069,7 +1083,16 @@ const FlowGraph = ({
                     ) : null}
                     <div className="node-id">{node.name || node.id}</div>
                     <div className="node-operation">
-                      {node.operation ? `${node.operation.method} ${node.operation.path}` : node.uses}
+                      {node.operation ? (
+                        <>
+                          <span className="node-method" data-method={node.operation.method}>
+                            {node.operation.method}
+                          </span>
+                          {` ${node.operation.path}`}
+                        </>
+                      ) : (
+                        node.uses
+                      )}
                     </div>
                     <div className="node-status-row">
                       {/* §8.2: the reason is on the node, not behind a click — the four skip reasons

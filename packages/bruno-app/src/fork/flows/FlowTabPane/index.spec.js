@@ -1333,6 +1333,7 @@ describe('the flow\'s own settings (005 §6.8)', () => {
 
   it('reads an unwritten flag as the format\'s default, not as off', async () => {
     await renderPane([], undefined, withConfig());
+    fireEvent.click(screen.getByTestId('flow-settings-tab-defaults'));
 
     expect(screen.getByTestId('flow-config-flag-validateSchema')).toHaveValue('default');
     expect(screen.getByTestId('flow-config-flag-validateSchema')).toHaveTextContent('default — on');
@@ -1342,6 +1343,7 @@ describe('the flow\'s own settings (005 §6.8)', () => {
 
   it('writes a flag the flow does not declare', async () => {
     const { invoke } = await renderPane([], undefined, withConfig());
+    fireEvent.click(screen.getByTestId('flow-settings-tab-defaults'));
 
     await act(async () => {
       fireEvent.change(screen.getByTestId('flow-config-flag-validateSchema'), { target: { value: 'off' } });
@@ -1352,6 +1354,7 @@ describe('the flow\'s own settings (005 §6.8)', () => {
 
   it('deletes the key rather than writing the default out', async () => {
     const { invoke } = await renderPane([], undefined, withConfig({ validateSchema: false }));
+    fireEvent.click(screen.getByTestId('flow-settings-tab-defaults'));
 
     expect(screen.getByTestId('flow-config-flag-validateSchema')).toHaveValue('off');
     await act(async () => {
@@ -1535,7 +1538,8 @@ describe('the flow\'s own settings (005 §6.8)', () => {
 
     it('opens the Inputs tab from the inputs panel, with the params and the vars', async () => {
       await renderPane([], undefined, withInterface());
-      expect(screen.getByTestId('flow-settings-defaults')).toBeInTheDocument();
+      fireEvent.click(screen.getByTestId('flow-settings-tab-runs'));
+      expect(screen.getByTestId('flow-settings-runs')).toBeInTheDocument();
 
       await act(async () => {
         fireEvent.click(screen.getByText('Inputs'));
@@ -1564,12 +1568,13 @@ describe('the flow\'s own settings (005 §6.8)', () => {
 
     it('leaves the sheet alone for a click in a param\'s value box, which is about the next run', async () => {
       await renderPane([], undefined, withInterface());
+      fireEvent.click(screen.getByTestId('flow-settings-tab-runs'));
 
       await act(async () => {
         fireEvent.click(screen.getByTestId('flow-input-email'));
       });
 
-      expect(screen.getByTestId('flow-settings-defaults')).toBeInTheDocument();
+      expect(screen.getByTestId('flow-settings-runs')).toBeInTheDocument();
     });
 
     it('is not a control while a run is open', async () => {

@@ -1,6 +1,7 @@
 import styled from 'styled-components';
+import FlowDialogScope from '../FlowDialogScope';
 
-const StyledWrapper = styled.div`
+const StyledWrapper = styled(FlowDialogScope)`
   .flow-library-option {
     display: flex;
     align-items: center;
@@ -11,12 +12,12 @@ const StyledWrapper = styled.div`
   .flow-field-hint,
   .flow-file-hint {
     margin-top: 0.125rem;
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
   }
 
   .flow-file-extension {
-    color: ${(props) => props.theme.colors.text.muted};
+    color: var(--flow-text-2);
     font-size: 0.75rem;
   }
 `;
