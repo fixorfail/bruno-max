@@ -13,9 +13,21 @@ const path = require('path');
 
 const BRU = path.join(__dirname, '..', '..', '..', 'bin', 'bru.js');
 
-/** R7.9 reads the engine's own R9.18 fixtures: a stored ZIP and the helpers that open it in QuickJS. */
-const ENGINE_FIXTURES = path.join(__dirname, '..', '..', '..', '..', 'bruno-max-flow', 'tests', 'conformance', 'fixtures');
-const EXPORT_ZIP = fs.readFileSync(path.join(ENGINE_FIXTURES, 'flows', 'regressions', 'files', '1099-export.zip'));
+/**
+ * R7.9 reuses the engine's R9.18 case: the same 1099 export, built in memory as the engine's test
+ * builds it, and the helpers that open it in QuickJS.
+ */
+const ENGINE_TESTS = path.join(__dirname, '..', '..', '..', '..', 'bruno-max-flow', 'tests', 'conformance');
+const ENGINE_FIXTURES = path.join(ENGINE_TESTS, 'fixtures');
+const { storedZip } = require(path.join(ENGINE_TESTS, 'zip'));
+/** A cover note first, so the flow must find the CSV by its name and not by its position. */
+const EXPORT_ZIP = storedZip([
+  { name: 'README.txt', text: '1099-NEC export for tax year 2025.\n' },
+  {
+    name: '1099-nec.csv',
+    text: 'recipient_id,tin_last4,box1_amount\nvendor-1,6789,1250.00\nvendor-2,4321,980.50\n'
+  }
+]);
 const BINARY_HELPERS = fs.readFileSync(path.join(ENGINE_FIXTURES, 'flows', 'regressions', 'lib', 'binary.js'), 'utf8');
 /** Bytes that are not valid UTF-8, so a body decoded to text and encoded again is not equal. */
 const NOT_UTF8 = Buffer.from([0x00, 0x01, 0x80, 0xfe, 0xff, 0xc3, 0x28, 0x7f]);
