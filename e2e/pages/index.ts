@@ -9,6 +9,7 @@ export * from './mock-server';
 export * from './runner';
 
 // app-shell
+export * from './app-shell/ai-chat';
 export * from './app-shell/ai-preferences';
 export * from './app-shell/preferences';
 export * from './app-shell/tabs';
