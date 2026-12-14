@@ -12,8 +12,17 @@ import StyledWrapper from './StyledWrapper';
  * measures. `className` is forwarded so a caller can extend the styles with `styled(Inspector)`
  * and keep its own rules beside its own markup.
  */
-const Inspector = ({ width, testId, className, header, notice, tabs = [], activeTab, onSelectTab, tabTestId, children }) => (
-  <StyledWrapper className={className} style={typeof width === 'number' ? { width } : undefined} data-testid={testId}>
+const Inspector = ({ width, testId, className, header, notice, tabs = [], activeTab, onSelectTab, tabTestId, onKeyDown, children }) => (
+  <StyledWrapper
+    className={className}
+    style={typeof width === 'number' ? { width } : undefined}
+    /* Focusable from the graph, never by tabbing to it: Enter on a selected step moves the keyboard
+       here, and from here Tab reaches the panel's own controls. */
+    tabIndex={-1}
+    data-flow-inspector=""
+    data-testid={testId}
+    onKeyDown={onKeyDown}
+  >
     <div className="sheet-header">{header}</div>
 
     {notice}

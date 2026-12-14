@@ -37,6 +37,9 @@ const FlowSourceTabPane = withSuspense(lazy(() => import('./flows/FlowSourceTabP
 const FlowScriptTabLabel = withSuspense(lazy(() => import('./flows/FlowScriptTabLabel')));
 const FlowFixtureTabLabel = withSuspense(lazy(() => import('./flows/FlowFixtureTabLabel')));
 const FlowConnectorsTabLabel = withSuspense(lazy(() => import('./flows/FlowConnectorsTabLabel')));
+const FlowSuiteTabPane = withSuspense(lazy(() => import('./flows/FlowSuiteTabPane')));
+const FlowRunTabPane = withSuspense(lazy(() => import('./flows/FlowRunTabPane')));
+const FlowRecordTabLabel = withSuspense(lazy(() => import('./flows/FlowRecordTabLabel')));
 const FlowSpecialTab = withSuspense(lazy(() => import('./flows/ForkSpecialTab')));
 
 export const forkReducers = {
@@ -58,6 +61,12 @@ export const ForkTabPane = ({ tab }) => {
   if (tab.type === 'flow-yaml') {
     return <FlowYamlTabPane tab={tab} />;
   }
+  if (tab.type === 'flow-suite') {
+    return <FlowSuiteTabPane tab={tab} />;
+  }
+  if (tab.type === 'flow-run') {
+    return <FlowRunTabPane tab={tab} />;
+  }
   // §4.5's script, §4.6's fixture and §8.5's connector file are one pane: each edits a plain file
   // with §4.3's session and none of them has a graph.
   return ['flow-script', 'flow-fixture', 'flow-connectors'].includes(tab.type) ? <FlowSourceTabPane tab={tab} /> : null;
@@ -75,6 +84,9 @@ export const ForkTabLabel = ({ type, tabName }) => {
   }
   if (type === 'flow-connectors') {
     return <FlowConnectorsTabLabel tabName={tabName} />;
+  }
+  if (type === 'flow-suite' || type === 'flow-run') {
+    return <FlowRecordTabLabel type={type} tabName={tabName} />;
   }
   return type === 'flow-fixture' ? <FlowFixtureTabLabel tabName={tabName} /> : null;
 };

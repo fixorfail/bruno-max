@@ -166,7 +166,6 @@ describe('the outputs table', () => {
     expect(onPatch).toHaveBeenCalledWith({ set: { outputs: { id: 'data.thing.id', trace: written } } });
   });
 
-  /** 001 §8.1's `default:` has no control here; changing the row must not drop it. */
   it('keeps a default when the path changes, in the mapping form the shorthand cannot be', async () => {
     const onPatch = renderTable({ hash: { path: 'meta.hash', default: '' } });
 
@@ -184,6 +183,66 @@ describe('the outputs table', () => {
 
     expect(onPatch).toHaveBeenCalledWith({
       set: { outputs: { cursor: { from: 'headers', path: 'x-next-cursor', default: null } } }
+    });
+  });
+
+  describe('the default of the focused row (001 §8.1)', () => {
+    it('shows a string bare unless it would read back as another value', () => {
+      renderTable({ a: { path: 'data.a', default: 'unknown' }, b: { path: 'data.b', default: 'null' } });
+
+      expect([0, 1].map((index) => defaultOf(index).value)).toEqual(['unknown', '"null"']);
+    });
+
+    const defaultOf = (index) => {
+      fireEvent.focus(values()[index]);
+      return screen.getByTestId('flow-step-output-default');
+    };
+
+    it('is offered only while a row has focus', () => {
+      renderTable({ a: 'data.a' });
+
+      expect(screen.queryByTestId('flow-step-output-default')).not.toBeInTheDocument();
+      expect(defaultOf(0)).toHaveValue('');
+    });
+
+    it('shows a held default as the file would write it, with null and the empty string apart from none', () => {
+      renderTable({ b: { path: 'data.b', default: null }, c: { path: 'data.c', default: '' }, d: { path: 'data.d', default: [1, 'x'] } });
+
+      expect([0, 1, 2].map((index) => defaultOf(index).value)).toEqual(['null', '""', '[1,"x"]']);
+      expect(sources()[0]).toHaveAttribute('title', 'Default: null');
+    });
+
+    it('reads the field as JSON, and moves a body shorthand to the mapping form to hold it', async () => {
+      const onPatch = renderTable({ count: 'data.count' });
+
+      fireEvent.change(defaultOf(0), { target: { value: '0' } });
+      await settle();
+
+      expect(onPatch).toHaveBeenCalledWith({ set: { outputs: { count: { path: 'data.count', default: 0 } } } });
+    });
+
+    it('takes a plain word as the string it reads as', async () => {
+      const onPatch = renderTable({ state: { from: 'headers', path: 'x-state' } });
+
+      fireEvent.change(defaultOf(0), { target: { value: 'unknown' } });
+      await settle();
+
+      expect(onPatch).toHaveBeenCalledWith({ set: { outputs: { state: { from: 'headers', path: 'x-state', default: 'unknown' } } } });
+    });
+
+    it('removes the key when the field is emptied, back to the shorthand', async () => {
+      const onPatch = renderTable({ hash: { path: 'meta.hash', default: null } });
+
+      fireEvent.change(defaultOf(0), { target: { value: '' } });
+      await settle();
+
+      expect(onPatch).toHaveBeenCalledWith({ set: { outputs: { hash: 'meta.hash' } } });
+    });
+
+    it('says a {{ }} in a default is not resolved', () => {
+      renderTable({ token: { path: 'data.token', default: '{{vars.token}}' } });
+
+      expect(screen.getByTestId('flow-step-output-default-interpolated')).toHaveTextContent('token');
     });
   });
 

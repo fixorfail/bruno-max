@@ -10,6 +10,7 @@ import {
   IconCopy,
   IconEdit,
   IconFolder,
+  IconListCheck,
   IconFolderPlus,
   IconFoldDown,
   IconFoldUp,
@@ -47,6 +48,7 @@ import {
   revealFlowPath,
   runFlowSelection
 } from '../actions';
+import { openRunFromDisk, openSuiteTab } from '../records';
 import {
   ancestorFolderKeysOf,
   baseDirectoryOf,
@@ -786,6 +788,11 @@ const FlowSidebarSection = () => {
 
   /** §10's newest suite across those scopes, or `null` while nothing has been run in any of them. */
   const [newestSuite, setNewestSuite] = useState(null);
+  /**
+   * A flow run on its own writes a suite directory too (001 §14.5), without the suite stream ever
+   * saying so. The count of runs in flight changes when one ends, which is when its suite exists.
+   */
+  const runsInFlight = useSelector((state) => Object.values(state.flows.runs).filter((run) => run.state === 'running').length);
 
   useEffect(() => {
     let current = true;
@@ -805,9 +812,9 @@ const FlowSidebarSection = () => {
     return () => {
       current = false;
     };
-    // Re-listed when a suite ends, so a further retry names the suite that just ran rather than the
-    // one it replaced.
-  }, [dispatch, scopeRoots, suiteRun?.state]);
+    // Re-listed when a suite or a single run ends, so a further retry names the suite that just ran
+    // rather than the one it replaced.
+  }, [dispatch, scopeRoots, suiteRun?.state, runsInFlight]);
 
   const notPassed = newestSuite ? newestSuite.suite.flows.filter(didNotPass) : [];
 
@@ -848,6 +855,12 @@ const FlowSidebarSection = () => {
     }
 
     return [
+      {
+        id: 'open-suite',
+        leftSection: IconListCheck,
+        label: <span data-testid="flow-suite-open">Suite results</span>,
+        onClick: () => dispatch(openSuiteTab(newestSuite.suite.dir))
+      },
       {
         id: 'rerun-failed',
         leftSection: IconRefresh,
@@ -920,11 +933,23 @@ const FlowSidebarSection = () => {
 
   /**
    * The count is offered only where it can change something. With one flow to run, or none, every
-   * choice means the same thing — and offering it in an otherwise empty section would put a menu
-   * back where §4.1a took one away, opening onto a setting about flows that are not there.
+   * choice means the same thing, and the menu would open onto a setting about flows that are not
+   * there.
    */
+  /**
+   * §10: a run or a suite from wherever it is on disk. Always offered, because it is the one entry
+   * here that needs nothing in the workspace — a capture made elsewhere is what it is for.
+   */
+  const openFromDisk = {
+    id: 'open-run-from-disk',
+    leftSection: IconFolder,
+    label: <span data-testid="flow-open-run-from-disk">Open run from folder…</span>,
+    onClick: () => dispatch(openRunFromDisk()).catch((error) => toast.error(error?.message || 'The folder could not be opened'))
+  };
+
   const menuActions = [
     ...suiteActions(),
+    openFromDisk,
     ...(runnable.length > 1 ? parallelActions() : []),
     ...folderActions
   ];
@@ -989,13 +1014,11 @@ const FlowSidebarSection = () => {
         </ActionIcon>
       )}
 
-      {menuActions.length ? (
-        <MenuDropdown data-testid="flows-header-actions-menu" items={menuActions} placement="bottom-end">
-          <ActionIcon label="More actions" data-testid="flows-header-actions">
-            <IconDotsVertical size={14} stroke={1.5} aria-hidden="true" />
-          </ActionIcon>
-        </MenuDropdown>
-      ) : null}
+      <MenuDropdown data-testid="flows-header-actions-menu" items={menuActions} placement="bottom-end">
+        <ActionIcon label="More actions" data-testid="flows-header-actions">
+          <IconDotsVertical size={14} stroke={1.5} aria-hidden="true" />
+        </ActionIcon>
+      </MenuDropdown>
     </>
   );
 

@@ -195,8 +195,16 @@ these two*. The control after the last step means *at the end*; the one before t
 `steps:` lists first — means *a new first step*: the step spliced there has nothing above it to
 follow, and the step that was first now follows it by the same rule, so becoming the new head of a
 flow is one pick rather than an insert and a rewrite of the old head's `depends:`. On a flow with no
-steps at all the one control is drawn alone in the middle of the empty graph, with the words: *Add
-the first request*.
+steps at all the control is drawn in the middle of the empty graph, with the words: *Add the first
+request*.
+
+**An empty flow names what makes one.** That control stands in a card of three lines, in the order
+they are done: bind the API the flow calls, add its first request, run it. The first two are the
+controls that do it — the first opens §5.5's binding dialog, which is otherwise only on the legend,
+a place an empty canvas does not point at. The picker offers the operations of the APIs a flow binds,
+so on a flow that binds none the first line is the next thing to do; once one is bound it is marked
+done and *Add the first request* becomes the emphasised control. The request control is never
+disabled: the picker also offers libraries (§5.1), which need no binding.
 
 **A `+` between two steps shows only while the pointer is in the gap.** A chain of ten steps with a
 control on every edge reads as a row of buttons, not as a flow. Each `+` between two steps has an
@@ -354,6 +362,22 @@ This is the one place an API is added. Not in the step editor, where a picker wi
 entry would put a file-level decision inside a step-level form, and not in the toolbar, which is the
 run's.
 
+### 5.6 Keys
+
+The two gestures that mean something at a place on the canvas have a key each, so a flow can be built
+without the pointer. Both are bare keys pressed on the drawing, as 002 §5.2's zoom keys are, and both
+act on the selected step — which the arrow keys move.
+
+| Key | Does |
+|---|---|
+| `A` | Opens §5.1's picker to add a step after the selected one |
+| `C` | Starts a connection from the selected step. The arrow keys then move the selection to the step that should depend on it, and `Enter` writes it — the same edit §5.4's port drag makes, under the same rule about a pair the sequence already joins. `Esc` ends the connection and leaves the selection |
+| `Delete` / `Backspace` | Removes the selected step (§5.2) |
+
+While a connection is being made a line over the drawing says where it starts and what `Enter` will
+write. A connection ends without a key when its source step is removed or the graph stops being
+editable. A step inside an expanded sub-flow takes neither key: it is another file's (002 §5.4).
+
 ## 6. The step editor
 
 ### 6.1 Two panes, one seam
@@ -380,8 +404,8 @@ is shown as left out rather than as its default.
 | **Overview** | `id`, `name`, `operation`, `meta` | The id per §5.1's rule; the operation reopens the picker. `meta` is an open mapping (001 §5.3) edited as key/value rows |
 | **Scripts** | `pre`, and the flow's `functions.use` | 001 §8.7's values computed before the request, one named code editor per entry — the format's pre-request script, which is a set of named values read as `{{pre.<name>}}` rather than one script that mutates the request. A value is written once it has a name; the mapping is committed whole and unset when emptied. Above them, the flow's **shared scripts** — 001 §8.6's `functions.use:`, the files every script in the flow may call into — listed as written and added to from 002 §4.5's `flows/scripts/` files under the flow's scope root, each through §9.1's `functions.use`/`functions.unuse` with the path relativized by the host (§9.4). The block is the flow's, so the list is the same on every step; it lives on this tab because a script's helpers are what a script's author needs to see. Not offered on a `uses:` step (001 §12.4) |
 | **Request** | `pathParams`, `query`, `headers`, `body` / `bodyFile`, `contentType`, `auth` | Key/value tables for the first three; the body per §6.7; `auth` a select over the flow's `authProfiles` names plus the connector-file ones the description knows; `contentType` a select over the operation's declared media types, shown only when there is more than one (001 §7.5) |
-| **Flow** | `depends`, `when`, `retry`, `timeout`, `maxDuration` | `depends` as the list §5.4 also writes, with each entry's `status` and the `all`/`any` join; `when` as 001 §9.3's conditions, one row each with the kind it is — an expression in a field, a script in a `CodeEditor` — since held in one box the script form was reachable only by typing its JSON, and a lone expression stays the bare string §9.3 also accepts; `retry` as its fields, `shouldRetry` in the same `CodeEditor` §8.2's other script positions get — a predicate is a function, and every script in this editor is written in one |
-| **Outputs** | `outputs`, `shared` | **A row names its source**: 001 §8.1's four `from` values and `script`, from the engine's vocabulary (§9.2). An output is a name and a source, and the format's shorthand — where a bare value is a body path — makes a one-column table a trap: a script typed into it is a string, the engine reads it as a path, the path selects nothing, and every output is undefined with nothing said. A script is written **under the table**, in a single `CodeEditor` that follows the focused row — a step publishing four of them is a table of four rows and at most one editor, and a step nobody is editing is a table and nothing else. A cell sets the width a value may use and moves every row around it as its height changes, which is what a function does while it is typed. Focus rather than selection, because the editor is part of what has focus rather than a pane opened beside it: it appears when a script row is entered and goes when focus leaves the section, so moving from the row into the editor keeps it. The editor is headed by the output it belongs to, and the row keeps the line its script starts with. The box grows with the script, by §6.7's measurement. A status row has no path to type and its cell is disabled; a `pre:` path equal to the output's own name is omitted, which is the block's own default (§8.7); a body path is written as the shorthand rather than the long form, and a row nobody touched keeps the form the file wrote it in. A note under the title gives the form everything reads an output by — `steps.<this step's id>.<output>`, with the step's own id rather than a placeholder, since the bare name resolves to nothing in an assertion without saying so (001 §8.1, §10.2). Outputs as name → path rows, with the `from`/`path` form when it is written that way; `shared` as the slot mapping. A `uses:` step lists its library's `exports:` first, read-only, each as the `steps.<id>.<name>` a caller reads and the source the library gives it — off the description's node (002 §11.1's `exports`), never off the library's text — because those are what the step's own `outputs:` and `shared:` name (001 §12.4) and the author cannot see them without opening the other file. A library that could not be read says so rather than listing nothing |
+| **Flow** | `depends`, `when`, `retry`, `timeout`, `maxDuration` | `depends` as the list §5.4 also writes, with each entry's `status` and the `all`/`any` join, and — on an entry that accepts `skipped` — 001 §9.1's `skipReason:` as one check per reason from the engine's vocabulary (§9.2): none checked is any skip and writes no key, and reasons left on an entry that no longer accepts `skipped` stay in reach so they can be cleared; `when` as 001 §9.3's conditions, one row each with the kind it is — an expression in a field, a script in a `CodeEditor` — since held in one box the script form was reachable only by typing its JSON, and a lone expression stays the bare string §9.3 also accepts; `retry` as its fields, `shouldRetry` in the same `CodeEditor` §8.2's other script positions get — a predicate is a function, and every script in this editor is written in one |
+| **Outputs** | `outputs`, `shared` | **A row names its source**: 001 §8.1's four `from` values and `script`, from the engine's vocabulary (§9.2). An output is a name and a source, and the format's shorthand — where a bare value is a body path — makes a one-column table a trap: a script typed into it is a string, the engine reads it as a path, the path selects nothing, and every output is undefined with nothing said. A script is written **under the table**, in a single `CodeEditor` that follows the focused row — a step publishing four of them is a table of four rows and at most one editor, and a step nobody is editing is a table and nothing else. A cell sets the width a value may use and moves every row around it as its height changes, which is what a function does while it is typed. Focus rather than selection, because the editor is part of what has focus rather than a pane opened beside it: it appears when a script row is entered and goes when focus leaves the section, so moving from the row into the editor keeps it. The editor is headed by the output it belongs to, and the row keeps the line its script starts with. The box grows with the script, by §6.7's measurement. A status row has no path to type and its cell is disabled; a `pre:` path equal to the output's own name is omitted, which is the block's own default (§8.7); a body path is written as the shorthand rather than the long form, and a row nobody touched keeps the form the file wrote it in. **001 §8.1's `default:` is a field under the table for the row that has focus** — the pane is too narrow for a fourth column, and few outputs carry one — written as JSON: only an empty field is no default, so `null` is null and `""` is the empty string, and text that is not JSON is the string it reads as. JSON rather than YAML because the renderer parses no YAML (§9). A body path with a default is written in the mapping form, since the shorthand cannot carry one. A `{{` in a default is said under the table to be unresolved (001 §14.3's `output-default-interpolated`). A note under the title gives the form everything reads an output by — `steps.<this step's id>.<output>`, with the step's own id rather than a placeholder, since the bare name resolves to nothing in an assertion without saying so (001 §8.1, §10.2). Outputs as name → path rows, with the `from`/`path` form when it is written that way; `shared` as the slot mapping. A `uses:` step lists its library's `exports:` first, read-only, each as the `steps.<id>.<name>` a caller reads and the source the library gives it — off the description's node (002 §11.1's `exports`), never off the library's text — because those are what the step's own `outputs:` and `shared:` name (001 §12.4) and the author cannot see them without opening the other file. A library that could not be read says so rather than listing nothing |
 | **Assert** | `assert` | `expr · op · value` rows, `op` from the engine's operator vocabulary (§9.2) — the same three columns the collections pane edits an assertion as, over this dialect. A row is written back as the line or the mapping the file held until one of its three parts moves, so opening the tab reformats nothing; a bare expression reads as `isTruthy` and goes back bare. An operator taking no operand leaves its row's value cell empty and disabled, and one the engine does not list is still shown rather than silently re-pointed |
 | **Settings** | `failOnStatusCode`, `failOnUnresolved`, `validateRequest`, `validateSchema`, `strictSchema` | Tri-state, §6.5 |
 
@@ -947,7 +971,8 @@ type FlowEditModel = {
    */
   vocabulary: {
     operators: string[];        // 001 §10.2
-    statuses: string[];         // 001 §9.1's four
+    statuses: string[];
+    skipReasons: string[];         // 001 §9.1's four
     authModes: string[];        // 001 §6.4's eleven
     backoff: string[]; jitter: string[];
     stepKeys: string[];         // the schema's step keys, in order

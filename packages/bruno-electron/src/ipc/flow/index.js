@@ -30,6 +30,7 @@ const { buildVariables, collectSecrets } = require('./variables');
 const { collectionAuthProfile } = require('./collectionConfig');
 const { requireScope } = require('./scope');
 const { renameWithin, registerFlowFileIpc } = require('./files');
+const { locateRun } = require('./runLocation');
 
 /**
  * The Electron host for API Flows — 002 §11.3.
@@ -636,6 +637,10 @@ const listSuitesHandler = ({ scopeRoot }) => {
   return listSuites({ scopeRoot, ports: { readFile, listDirectory } });
 };
 
+/** 002 §10: what a picked directory is, and the root its reads are contained in. */
+const locateRunHandler = ({ pathname }) =>
+  locateRun({ pathname, listSuites: (scopeRoot) => listSuitesHandler({ scopeRoot }) });
+
 /**
  * `scopeRoot` travels with `dir` on both history reads — 002 §11.2's containment. The renderer is
  * the caller being guarded against: it names `dir` across IPC, and nothing here can tell a value
@@ -1120,6 +1125,7 @@ const registerFlowIpc = (mainWindow) => {
   ipcMain.handle('renderer:flow-cancel-suite', (event, request) => cancelSuite(request));
   ipcMain.handle('renderer:flow-list-runs', (event, request) => listRunsHandler(request));
   ipcMain.handle('renderer:flow-list-suites', (event, request) => listSuitesHandler(request));
+  ipcMain.handle('renderer:flow-locate-run', (event, request) => locateRunHandler(request));
   ipcMain.handle('renderer:flow-read-run', (event, request) => readRunHandler(request));
   ipcMain.handle('renderer:flow-read-capture', (event, request) => readCaptureHandler(request));
   ipcMain.handle('renderer:flow-folder', (event, request) => flowsFolderHandler(request));

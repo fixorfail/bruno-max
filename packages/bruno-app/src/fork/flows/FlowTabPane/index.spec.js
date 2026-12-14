@@ -1521,6 +1521,103 @@ describe('the flow\'s own settings (005 §6.8)', () => {
     expect(screen.getByTestId('flow-settings')).toBeInTheDocument();
   });
 
+  /** 002 §9 — the pane can be put away, and a selection is what brings it back. */
+  describe('hiding the inspector', () => {
+    afterEach(() => localStorage.clear());
+
+    it('gives the tab to the drawing, and returns on the same control', async () => {
+      await renderPane([], undefined, withConfig());
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('flow-inspector-toggle'));
+      });
+      expect(screen.queryByTestId('flow-settings')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('flow-split-handle')).not.toBeInTheDocument();
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('flow-inspector-toggle'));
+      });
+      expect(screen.getByTestId('flow-settings')).toBeInTheDocument();
+    });
+
+    it('comes back when a step is selected', async () => {
+      await renderPane([], undefined, withConfig());
+
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('flow-inspector-toggle'));
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByTestId('flow-node-a'));
+      });
+
+      expect(screen.getByTestId('flow-step-editor')).toBeInTheDocument();
+    });
+
+    it('answers to the command key and a full stop', async () => {
+      await renderPane([], undefined, withConfig());
+
+      await act(async () => {
+        fireEvent.keyDown(screen.getByTestId('flow-graph'), { key: '.', metaKey: true });
+      });
+
+      expect(screen.queryByTestId('flow-settings')).not.toBeInTheDocument();
+      expect(screen.getByTestId('flow-inspector-toggle')).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    /** §8.4: the verdict is the one thing the reader has not seen yet. */
+    describe('when a run ends failed', () => {
+      const failingRun = (store) =>
+        store.dispatch({
+          type: 'flows/runEventsReceived',
+          payload: {
+            runId: 'run-1',
+            events: [
+              { type: 'run:start', flow: pathname, iterationCount: 1 },
+              {
+                type: 'step:end',
+                id: 'a',
+                index: 0,
+                result: { id: 'a', status: 'failed', attempts: 1, assertions: [{ expr: 'res.status eq 201', expected: 201, actual: 500, passed: false }] }
+              },
+              { type: 'run:end', result: { status: 'failed', summary: {}, iterations: [] } }
+            ]
+          }
+        });
+
+      it('shows the failed step over a hidden pane, on the tab that explains it', async () => {
+        const { store } = await renderPane([], undefined, withConfig());
+
+        await act(async () => {
+          fireEvent.click(screen.getByTestId('flow-inspector-toggle'));
+        });
+        await act(async () => {
+          failingRun(store);
+        });
+
+        expect(screen.getByTestId('flow-step-detail')).toBeInTheDocument();
+        expect(screen.getByText('res.status eq 201')).toBeInTheDocument();
+        expect(screen.getByTestId('flow-inspector-toggle')).toHaveAttribute('aria-pressed', 'true');
+      });
+
+      it('hides again on the same control, and stays hidden', async () => {
+        const { store } = await renderPane([], undefined, withConfig());
+
+        await act(async () => {
+          fireEvent.click(screen.getByTestId('flow-inspector-toggle'));
+        });
+        await act(async () => {
+          failingRun(store);
+        });
+        await act(async () => {
+          fireEvent.click(screen.getByTestId('flow-inspector-toggle'));
+        });
+
+        expect(screen.queryByTestId('flow-step-detail')).not.toBeInTheDocument();
+        expect(store.getState().flows.selectedStep[pathname]).toBe('a');
+      });
+    });
+  });
+
   /** The graph shows 001 §12.1's interface as two panels. Each panel opens the tab that edits its block. */
   describe('B2.16 the graph\'s panels', () => {
     const PARAMS = [{ name: 'email', required: true }];

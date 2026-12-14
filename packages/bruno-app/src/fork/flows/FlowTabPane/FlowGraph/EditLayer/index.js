@@ -72,6 +72,17 @@ const CONTROL_ARM = 4;
 const CONTROL_CROSS_ARM = 3.25;
 const PORT_CROSS_ARM = 2.25;
 
+/**
+ * Whether `to` may be made to depend on `from` — the one rule for the port drag and for the key
+ * that does the same. A pair the sequence already joins is not offered: `depends: [above]` on a step
+ * that follows `above` implicitly is a no-op diff. Steps inside a sub-flow are another file's.
+ */
+export const canConnect = (graph, from, to) => {
+  const topLevel = (id) => graph.nodes.some((node) => node.id === id && !node.parent);
+  const joinedBySequence = graph.edges.some((edge) => edge.kind === 'sequence' && edge.from === from && edge.to === to);
+  return Boolean(to) && to !== from && topLevel(from) && topLevel(to) && !joinedBySequence;
+};
+
 /** `at` is the place the picker will write to — `{ after }` or `{ before }` a step, in the file's order. */
 const InsertControl = ({ x, y, at, onInsertStep }) => (
   <g
@@ -138,8 +149,7 @@ const EditLayer = ({ graph, description, selectedStep, onInsertStep, onDeleteSte
   const firstPlaced = first ? byId.get(first.id) : undefined;
   const selected = selectedStep && topLevel(selectedStep) ? byId.get(selectedStep) : undefined;
 
-  const joinedBySequence = (from, to) => sequenceEdges.some((edge) => edge.from === from && edge.to === to);
-  const canDrop = (from, to) => Boolean(to) && to !== from && !joinedBySequence(from, to);
+  const canDrop = (from, to) => canConnect(graph, from, to);
 
   const startDrag = (node, event) => {
     event.stopPropagation();

@@ -1,4 +1,4 @@
-import { layoutGraph, layoutSlotLane, layoutStages } from './layout';
+import { layoutGraph, layoutSlotLane, layoutStages, midpointOf } from './layout';
 
 // Minimal but §11.1-shaped fixtures: every field FlowNode/FlowEdge/FlowDescription declare is
 // present, even where a given test only exercises a subset of them.
@@ -489,5 +489,33 @@ describe('layoutStages', () => {
   it('drops a boundary at a step that is not on the drawing', () => {
     expect(layoutStages(graphOf(['a', 'b']), [{ name: 'ghost', from: 'gone', rank: 1 }])).toEqual([]);
     expect(layoutStages(layoutGraph(makeDescription({}), noExpansion), [{ name: 'x', from: 'a', rank: 0 }])).toEqual([]);
+  });
+});
+
+/** 002 §5.3 — where an edge's label and its controls stand. */
+describe('midpointOf', () => {
+  it('is halfway along a straight edge', () => {
+    expect(midpointOf([{ x: 0, y: 10 }, { x: 80, y: 10 }])).toEqual({ x: 40, y: 10 });
+  });
+
+  /** The middle waypoint of this route is its bend, hard against the target's port. */
+  it('is halfway along the route rather than at its bend', () => {
+    const route = [{ x: 0, y: 0 }, { x: 60, y: 80 }, { x: 80, y: 80 }];
+
+    const middle = midpointOf(route);
+
+    expect(middle.x).toBeCloseTo(36);
+    expect(middle.y).toBeCloseTo(48);
+  });
+
+  it('stays between the two ends of a short, steep edge', () => {
+    const middle = midpointOf([{ x: 100, y: 0 }, { x: 110, y: 0 }, { x: 150, y: 300 }, { x: 160, y: 300 }]);
+
+    expect(middle.x).toBeCloseTo(130);
+    expect(middle.y).toBeCloseTo(150);
+  });
+
+  it('answers for a route with no length', () => {
+    expect(midpointOf([{ x: 5, y: 5 }, { x: 5, y: 5 }])).toEqual({ x: 5, y: 5 });
   });
 });

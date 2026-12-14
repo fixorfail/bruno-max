@@ -240,6 +240,38 @@ test.describe('B2 — the canvas edits the document', () => {
     expect(removed.filter(Boolean)).toEqual(['- id: b', 'operation: orders#getOrder']);
   });
 
+  test('B2.17 C connects from the selected step and A adds after it, without the pointer', async ({ restartApp, workspaceFixturePath }) => {
+    const page = await launch(restartApp);
+    const { flows } = buildCommonLocators(page);
+    const hint = page.getByTestId('flow-connect-hint');
+
+    await openFlow(page, 'designer-linear.flow.yml');
+    await flows.graph.node('a').click();
+    await page.getByTestId('flow-graph-viewport').focus();
+
+    await page.keyboard.press('c');
+    await expect(hint).toContainText('Connecting from a');
+    await page.keyboard.press('Escape');
+    await expect(hint).toHaveCount(0);
+
+    await page.keyboard.press('c');
+    await expect(hint).toContainText('Connecting from a');
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect(hint).toContainText('Enter makes c depend on a');
+    await page.keyboard.press('Enter');
+
+    await expect(flows.graph.edge('depends', 'a', 'c')).toBeAttached();
+    await page.screenshot({ path: '/private/tmp/claude-502/s/740416085340/scratchpad/edge-midpoint.png' });
+
+    await page.keyboard.press('a');
+    await expect(flows.designer.picker()).toBeVisible();
+    await page.keyboard.press('Escape');
+
+    await saveDraft(page);
+    expect(readFlow(workspaceFixturePath!, 'designer-linear.flow.yml')).toMatch(/- id: c\n\s+operation: orders#getOrder\n\s+depends:\n\s+- a\n/);
+  });
+
   test('B2.7 a connector dragged between ports writes depends, and B2.8 its control takes it back', async ({
     restartApp,
     workspaceFixturePath
@@ -381,6 +413,37 @@ test.describe('B4 — the step editor writes what it names', () => {
     const { added, removed } = changedLines(committed('designer-linear.flow.yml'), readFlow(workspaceFixturePath!, 'designer-linear.flow.yml'));
     expect(removed).toEqual([]);
     expect(added.filter(Boolean)).toEqual(['headers:', 'X-Trace: abc']);
+  });
+
+  test('B4.21 a dependency\'s skip reasons are checked, and B4.16 an output takes a default', async ({ restartApp, workspaceFixturePath }) => {
+    const page = await launch(restartApp);
+    const { flows } = buildCommonLocators(page);
+
+    await openFlow(page, 'designer-linear.flow.yml');
+    await openStepEditor(page, 'c');
+    await flows.designer.editorTab('outputs').click();
+    const outputs = flows.designer.table('outputs');
+    await outputs.scrollIntoViewIfNeeded();
+    await outputs.getByPlaceholder('Name').last().fill('total');
+    // The name commits on its own pause (B4.1), and the row is settled once it has.
+    await expect(flows.designer.state()).toHaveText('Unsaved changes');
+    await outputs.getByPlaceholder('data.id').first().fill('data.total');
+    await page.getByTestId('flow-step-output-default').fill('0');
+
+    await flows.designer.editorTab('flow').click();
+    await page.getByTestId('flow-step-depends-add').click();
+    await expect(page.getByTestId('flow-step-depends-0-reasons')).toHaveCount(0);
+    // A choice here is an edit the host applies, so the box is checked once the document says so.
+    await page.getByTestId('flow-step-depends-0-skipped').click();
+    await expect(page.getByTestId('flow-step-depends-0-skipped')).toBeChecked();
+    await page.getByTestId('flow-step-depends-0-reason-condition-false').click();
+    await expect(page.getByTestId('flow-step-depends-0-reason-condition-false')).toBeChecked();
+    await expect(flows.graph.edge('depends', 'a', 'c')).toBeAttached();
+    await flows.designer.editorTab('overview').click();
+    await saveDraft(page);
+
+    const { added } = changedLines(committed('designer-linear.flow.yml'), readFlow(workspaceFixturePath!, 'designer-linear.flow.yml'));
+    expect(added.filter(Boolean)).toEqual(expect.arrayContaining(['skipReason:', '- condition-false', 'path: data.total', 'default: 0']));
   });
 
   test('B4.9 a uses: step lists its library\'s exports before its own outputs', async ({ restartApp }) => {

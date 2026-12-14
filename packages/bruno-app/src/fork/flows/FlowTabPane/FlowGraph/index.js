@@ -13,8 +13,15 @@ import {
 import { assignApiColors } from './apiColors';
 import { assignSubflowColors } from './subflowColors';
 import { nodeViewportOffset, useFollowActiveNode, useSelectedNodeInView } from './follow';
-import EditLayer from './EditLayer';
+import { useCanvasPan } from './pan';
+import { useGraphZoom } from './zoom';
+import { matchSteps, neighbour } from './navigate';
+import EditLayer, { canConnect } from './EditLayer';
+import ViewControls from './ViewControls';
+import StepSearch from './StepSearch';
+import EmptyFlow from './EmptyFlow';
 import ApiLegend from '../ApiLegend';
+import { elapsed } from '../RunControls';
 import StyledWrapper from './StyledWrapper';
 
 /**
@@ -71,6 +78,11 @@ const connectorMarker = (node) => {
  *
  * Both can be true of one step — a loop whose iterations retry — and then the box says both, with
  * the iteration first, because the attempt is one of the iteration.
+ *
+ * A step that ran to an outcome then says what it cost: how many attempts it took, when it took
+ * more than one, and how long. Those are the two numbers a reader opens the pane for on a slow run,
+ * and on the box they are comparable across the whole drawing at once. A loop's attempts are the
+ * sum over its iterations, which is not a count of retries, so a loop says only its duration.
  */
 const progressOf = (state, node) => {
   const parts = [];
@@ -85,6 +97,15 @@ const progressOf = (state, node) => {
   if (state?.state === 'retrying' && node.markers.retryMaxAttempts) {
     const attempt = state.iteration === undefined ? state.attempt : state.iterationAttempts?.[state.iteration];
     parts.push(`attempt ${attempt || state.attempt}/${node.markers.retryMaxAttempts}`);
+  }
+
+  if (state?.state === 'success' || state?.state === 'failed') {
+    if (!state.loop && state.attempts > 1) {
+      parts.push(`${state.attempts} attempts`);
+    }
+    if (elapsed(state.durationMs)) {
+      parts.push(elapsed(state.durationMs));
+    }
   }
 
   return parts.join(' · ');
@@ -128,6 +149,12 @@ const markersFor = (node, joinsAny) => {
  * edge with a non-empty `status`, and switching on `kind` alone would draw it as an ordinary one —
  * which is the mistake 002-C U1.3 exists to catch.
  */
+/**
+ * Marks a keyboard connection in flight (005 §5.6), so a key handler above the graph can tell that
+ * Escape is the connection's to take.
+ */
+export const CONNECTING_ATTRIBUTE = 'data-flow-connecting';
+
 const edgeClassName = (edge) => {
   if (edge.kind === 'slot-read' || edge.kind === 'slot-write') return 'edge edge-slot';
   if (edge.kind === 'data') return edge.declared === false ? 'edge edge-data edge-undeclared' : 'edge edge-data';
@@ -137,7 +164,12 @@ const edgeClassName = (edge) => {
 
 const edgeLabel = (edge) => {
   if (edge.kind === 'data') return edge.output;
-  if (edge.status && edge.status.length) return `[${edge.status.join(', ')}]`;
+  if (edge.status && edge.status.length) {
+    // A narrowed `skipped` says which skips it takes (001 §9.1): unlabeled, the edge would read as
+    // accepting a parent skipped by a failure upstream, which is the case the author ruled out.
+    const narrowed = edge.skipReason && edge.skipReason.length ? `skipped (${edge.skipReason.join(', ')})` : 'skipped';
+    return `[${edge.status.map((status) => (status === 'skipped' ? narrowed : status)).join(', ')}]`;
+  }
   return undefined;
 };
 
@@ -213,6 +245,30 @@ const labelRows = (edges) => {
  */
 const MARK_OFFSET = -13;
 const MARK_GAP = 3;
+
+const EdgeLabel = ({ edge, row, text, unproduced, full }) => {
+  const middle = midpointOf(edge.points);
+  return (
+    <text
+      className={`edge-label${full ? ' edge-label-full' : ''}${full && unproduced ? ' edge-label-unproduced' : ''}`}
+      textAnchor="middle"
+      x={middle.x}
+      y={middle.y}
+      dy={LABEL_BASELINE + row * LABEL_ROW}
+    >
+      {unproduced ? (
+        <>
+          <tspan className="edge-mark" dx={MARK_OFFSET}>
+            ✗
+          </tspan>
+          <tspan dx={MARK_GAP}>{text}</tspan>
+        </>
+      ) : (
+        text
+      )}
+    </text>
+  );
+};
 
 const TERMINAL_STATES = new Set(['success', 'failed', 'skipped', 'cancelled']);
 
@@ -484,6 +540,16 @@ const exportValue = (source, nodeStates, slots) => {
 const slotsOf = (slots, stepId) =>
   slots.filter((slot) => slot.writers.includes(stepId) || slot.readers.includes(stepId)).map((slot) => slot.name);
 
+/**
+ * 005 §6.8's empty canvas: the drawing itself, hit where nothing is drawn. A press that landed on a
+ * node, an edge or a control is that thing's. The hover area of a `+` between two steps is empty
+ * canvas that only reveals the `+`, so it counts as the drawing.
+ */
+const isCanvas = (event) => event.target === event.currentTarget || event.target.classList.contains('flow-insert-hover');
+
+/** §5.2's scale from the keyboard: the key, and the view's own action it stands for. */
+const ZOOM_KEYS = { '+': 'zoomIn', '=': 'zoomIn', '-': 'zoomOut', '0': 'reset', '1': 'fit' };
+
 const FlowGraph = ({
   description,
   nodeStates,
@@ -495,6 +561,8 @@ const FlowGraph = ({
   showDataEdges,
   showSlotEdges,
   running,
+  /** §9: moves the keyboard into the pane beside the graph, for Enter on the selected step. */
+  onFocusInspector,
   /**
    * 002 §5.6. `paramValues` is what the boxes hold; `onParamChange` is absent when the tab is
    * showing a stored run, and its absence is what makes the panel read-only — a run's inputs are a
@@ -642,7 +710,30 @@ const FlowGraph = ({
       lit.add(edge.to);
     });
   }
-  const litNode = (id) => !focusedStep || lit.has(id);
+  /**
+   * §5.2's find box: `null` while it is closed. A query that names steps takes the dimming over
+   * from the focus — what is being asked is *where is it*, and the steps that are not it recede the
+   * way an unfocused step does. A query that names nothing dims nothing, or a typo would grey out
+   * the whole drawing.
+   */
+  const [query, setQuery] = useState(null);
+  /** The step a keyboard connection starts from, while one is being made (005 §5.6). */
+  const [connectFrom, setConnectFrom] = useState(null);
+  const matches = useMemo(() => matchSteps(graph.nodes, query || ''), [graph.nodes, query]);
+  const litNode = (id) => (matches.length ? matches.includes(id) : !focusedStep || lit.has(id));
+
+  /**
+   * The edges whose label is written out whole: the focused step's, where the name was elided.
+   * With nothing focused every label stays at the width its corridor allows — the whole drawing at
+   * once has no room for whole names, and one step's edges do.
+   */
+  const spelledOut = new Set(
+    focusedStep
+      ? edges
+          .map((edge, index) => (litEdge(edge) && elide(edgeLabel(edge)) !== edgeLabel(edge) ? index : -1))
+          .filter((index) => index >= 0)
+      : []
+  );
 
   const height = graph.height + lane.height;
   const band = stages.length ? STAGE_BAND : 0;
@@ -685,6 +776,15 @@ const FlowGraph = ({
 
   useFollowActiveNode({ containerRef: viewportRef, nodeRefs, inFlight, enabled: !selectedStep });
 
+  const viewBox = {
+    x: -GRAPH_MARGIN - gutter - leading,
+    y: -GRAPH_MARGIN - band,
+    width: width + GRAPH_MARGIN * 2 + leading + trailing,
+    height: drawnHeight + GRAPH_MARGIN * 2 + band
+  };
+  const view = useGraphZoom({ containerRef: viewportRef, content: viewBox });
+  const pan = useCanvasPan({ containerRef: viewportRef, isBackground: isCanvas });
+
   /**
    * Where the node was on screen when it was clicked. Selecting a step opens §9's pane, which takes
    * its height out of this box, so the drawing has less room on the frame *after* the click than the
@@ -710,6 +810,89 @@ const FlowGraph = ({
         }
       : {};
 
+  /** Selects a step that may be anywhere on the drawing, so the view goes to it rather than holding still. */
+  const goToStep = (id) => {
+    selectionOffset.current = null;
+    onSelectStep(id);
+  };
+
+  const stepThroughMatches = (direction) => {
+    if (matches.length) {
+      const from = matches.indexOf(selectedStep);
+      goToStep(matches[(from + direction + matches.length) % matches.length] || matches[0]);
+    }
+  };
+
+  /**
+   * The drawing's own keys. They answer only from the drawing — the viewport or a step in it — so a
+   * field, the find box and the controls over the canvas keep theirs.
+   */
+  // A connection in flight is only as good as its source: an edit that removed the step, or a run
+  // that closed the builder, ends it without a key.
+  const connecting = Boolean(editable && connectFrom && graph.nodes.some((node) => node.id === connectFrom));
+
+  const onKeyDown = (event) => {
+    if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'f') {
+      event.preventDefault();
+      setQuery((current) => current ?? '');
+      return;
+    }
+    if (!event.target.closest('.flow-graph-viewport') || event.target.closest('input, textarea, select, button, [role="button"]')) {
+      return;
+    }
+    if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) {
+      // Handled even at the edge of the drawing: the box would otherwise scroll under a selection
+      // that did not move.
+      event.preventDefault();
+      const next = neighbour(graph.nodes, graph.edges, selectedStep, event.key);
+      if (next) {
+        goToStep(next);
+      }
+      return;
+    }
+    // §5.2: the scale from the keyboard, on bare keys. With ⌘ or Ctrl these are the app's own zoom,
+    // which scales the whole window and is not this.
+    if (!event.metaKey && !event.ctrlKey && !event.altKey && ZOOM_KEYS[event.key]) {
+      event.preventDefault();
+      view[ZOOM_KEYS[event.key]]();
+      return;
+    }
+    // 005 §5.6: the builder's two canvas gestures from the keyboard. Bare keys, as the zoom's are.
+    const bare = !event.metaKey && !event.ctrlKey && !event.altKey;
+    const selectedTopLevel = selectedStep && graph.nodes.some((node) => node.id === selectedStep && !node.parent);
+    if (connecting) {
+      if (event.key === 'Escape') {
+        // Ends the connection and nothing else: above this, the same key clears the selection.
+        event.preventDefault();
+        event.stopPropagation();
+        setConnectFrom(null);
+        return;
+      }
+      if (event.key === 'Enter') {
+        event.preventDefault();
+        if (canConnect(graph, connectFrom, selectedStep)) {
+          onConnect({ from: connectFrom, to: selectedStep });
+        }
+        setConnectFrom(null);
+        return;
+      }
+    }
+    if (editable && bare && selectedTopLevel && event.key.toLowerCase() === 'a') {
+      event.preventDefault();
+      onInsertStep({ after: selectedStep });
+      return;
+    }
+    if (editable && bare && selectedTopLevel && event.key.toLowerCase() === 'c') {
+      event.preventDefault();
+      setConnectFrom(selectedStep);
+      return;
+    }
+    if (event.key === 'Enter' && selectedStep && onFocusInspector) {
+      event.preventDefault();
+      onFocusInspector();
+    }
+  };
+
   const selectNode = (id) => {
     const selecting = id !== selectedStep;
     const offset = selecting ? nodeViewportOffset(viewportRef.current, nodeRefs.current.get(id)) : null;
@@ -718,7 +901,19 @@ const FlowGraph = ({
   };
 
   return (
-    <StyledWrapper>
+    <StyledWrapper onKeyDown={onKeyDown}>
+      {graph.nodes.length ? (
+        <StepSearch
+          query={query}
+          matches={matches}
+          position={matches.indexOf(selectedStep)}
+          onOpen={() => setQuery('')}
+          onQueryChange={setQuery}
+          onStep={stepThroughMatches}
+          onClose={() => setQuery(null)}
+        />
+      ) : null}
+
       <ApiLegend
         apiColors={apiColors}
         declared={description.apis || []}
@@ -728,23 +923,27 @@ const FlowGraph = ({
         onRemoveApi={onRemoveApi}
       />
 
-      <div className="flow-graph-viewport" ref={viewportRef} data-testid="flow-graph-viewport">
+      {/* Focusable, so the arrow keys have somewhere to be pressed: a click on the drawing lands here. */}
+      <div
+        className={`flow-graph-viewport${pan.panning ? ' is-panning' : ''}`}
+        ref={viewportRef}
+        tabIndex={0}
+        data-testid="flow-graph-viewport"
+      >
         <svg
           className="flow-graph"
-          viewBox={`${-GRAPH_MARGIN - gutter - leading} ${-GRAPH_MARGIN - band} ${width + GRAPH_MARGIN * 2 + leading + trailing} ${drawnHeight + GRAPH_MARGIN * 2 + band}`}
-          width={width + GRAPH_MARGIN * 2 + leading + trailing}
-          height={drawnHeight + GRAPH_MARGIN * 2 + band}
+          viewBox={`${viewBox.x} ${viewBox.y} ${viewBox.width} ${viewBox.height}`}
+          width={viewBox.width * view.zoom}
+          height={viewBox.height * view.zoom}
           data-focus={focusedStep || undefined}
           data-testid="flow-graph"
-          /* 005 §6.8: the drawing itself, hit where nothing is drawn, clears the selection — which
-             is what opens the pane over the flow's own `config:`. Selecting the selected node again
-             already did this; nothing said so, and the setting under it was reachable only by
-             guessing at the gesture. `currentTarget` is the test: a click that landed on a node, an
-             edge or a control is that thing's, whatever it does with it. The hover area of a `+`
-             between two steps is empty canvas that only reveals the `+`, so a click on it counts
-             as a click on the drawing. */
+          /* 005 §6.8: empty canvas clears the selection — which is what opens the pane over the
+             flow's own `config:`. Selecting the selected node again already did this; nothing said
+             so, and the setting under it was reachable only by guessing at the gesture. */
+          onMouseDown={pan.onMouseDown}
           onClick={(event) => {
-            if (event.target === event.currentTarget || event.target.classList.contains('flow-insert-hover')) {
+            // §5.2: the release of a drag is still delivered as a click, and is not one.
+            if (isCanvas(event) && !pan.endedDrag()) {
               onSelectStep(null);
             }
           }}
@@ -930,25 +1129,8 @@ const FlowGraph = ({
                   on the label, so the path answers for itself too. */}
                 {title ? <title>{title}</title> : null}
                 <path d={edge.path} markerEnd="url(#flow-arrow)" />
-                {shown ? (
-                  <text
-                    className="edge-label"
-                    textAnchor="middle"
-                    x={midpointOf(edge.points).x}
-                    y={midpointOf(edge.points).y}
-                    dy={LABEL_BASELINE + rows[index] * LABEL_ROW}
-                  >
-                    {unproduced ? (
-                      <>
-                        <tspan className="edge-mark" dx={MARK_OFFSET}>
-                          ✗
-                        </tspan>
-                        <tspan dx={MARK_GAP}>{shown}</tspan>
-                      </>
-                    ) : (
-                      shown
-                    )}
-                  </text>
+                {shown && !spelledOut.has(index) ? (
+                  <EdgeLabel edge={edge} row={rows[index]} text={shown} unproduced={unproduced} />
                 ) : null}
               </g>
             );
@@ -1195,6 +1377,23 @@ const FlowGraph = ({
             );
           })}
 
+          {/* §5.3: the focused step's labels in full. Over the boxes rather than with their edges,
+              because a whole name is wider than the corridor it was elided to fit and the boxes at
+              either end would otherwise be drawn over it. Inert, so the step under a label still
+              takes the pointer. */}
+          <g className="edge-labels-full">
+            {[...spelledOut].map((index) => (
+              <EdgeLabel
+                key={index}
+                edge={edges[index]}
+                row={rows[index]}
+                text={edgeLabel(edges[index])}
+                unproduced={isUnproduced(edges[index], nodeStates)}
+                full
+              />
+            ))}
+          </g>
+
           {editable ? (
             <EditLayer
               graph={graph}
@@ -1208,20 +1407,33 @@ const FlowGraph = ({
           ) : null}
         </svg>
 
-        {/* 005 §5.1: a flow with no steps has no edge to put a `+` on, so the one control it needs is
-            drawn alone where the first step will be. An HTML control rather than a mark in an empty
-            SVG, since the SVG of an empty graph has no size to centre anything in. */}
         {editable && !description.nodes.some((node) => !node.parent) ? (
-          <button
-            type="button"
-            className="flow-insert-first"
-            onClick={() => onInsertStep({})}
-            data-testid="flow-insert-first"
-          >
-            + Add the first request
-          </button>
+          <EmptyFlow hasApi={Boolean(description.apis?.length)} onAddApi={onAddApi} onInsertStep={() => onInsertStep({})} />
         ) : null}
       </div>
+
+      {connecting ? (
+        <div className="flow-connect-hint" role="status" {...{ [CONNECTING_ATTRIBUTE]: true }} data-testid="flow-connect-hint">
+          {canConnect(graph, connectFrom, selectedStep)
+            ? `Enter makes ${selectedStep} depend on ${connectFrom} · Esc cancels`
+            : `Connecting from ${connectFrom} — move to the step that should depend on it · Esc cancels`}
+        </div>
+      ) : null}
+
+      {graph.nodes.length ? (
+        <ViewControls
+          zoom={view.zoom}
+          box={view.box}
+          viewBox={viewBox}
+          nodes={graph.nodes}
+          selectedStep={selectedStep}
+          onZoomIn={view.zoomIn}
+          onZoomOut={view.zoomOut}
+          onReset={view.reset}
+          onFit={view.fit}
+          onCenter={view.centerOn}
+        />
+      ) : null}
     </StyledWrapper>
   );
 };

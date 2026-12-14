@@ -104,7 +104,8 @@ test.describe('U2 — a live run', () => {
 
       await expect(flows.graph.node('settle_order')).toHaveAttribute('data-status', 'success');
       await expect(flows.graph.nodeStatus('settle_order')).toHaveText('success');
-      await expect(flows.graph.nodeAttempts('settle_order')).toHaveCount(0);
+      // Settled, the same place says what the poll cost: every attempt it took, and how long.
+      await expect(flows.graph.nodeAttempts('settle_order')).toHaveText(/^\d+ attempts · [\d.]+s$/);
       await expect(flows.detail.inFlight()).toHaveCount(0);
     });
   });
@@ -157,8 +158,9 @@ test.describe('U2 — a live run', () => {
       );
     });
 
-    await test.step('and selecting it shows the same message above the step detail\'s tabs', async () => {
-      await selectStep(page, 'archive_receipt');
+    await test.step('the run opened on that step, and its pane shows the same message above its tabs', async () => {
+      // §8.4: a failed run selects the step that decided it. A click here would clear that selection.
+      await expect(flows.graph.node('archive_receipt')).toHaveClass(/selected/);
       await expect(flows.detail.message()).toContainText('never produced: steps.book_shipment.trackingId');
     });
 

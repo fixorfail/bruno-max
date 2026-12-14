@@ -298,6 +298,117 @@ test.describe('U1 — the graph reads correctly', () => {
     });
   });
 
+  test('U1.15 scales the drawing on request, and gives it the whole tab when the pane is put away', async ({
+    pageWithUserData: page
+  }) => {
+    const { flows } = buildCommonLocators(page);
+
+    await openFlowsSection(page);
+    await openFlow(page, 'linear.flow.yml');
+
+    const widthOf = async (locator: ReturnType<typeof flows.graph.root>) => (await locator.boundingBox())!.width;
+
+    await test.step('the drawing opens at its own size', async () => {
+      await expect(flows.graph.zoomLevel()).toHaveText('100%');
+    });
+
+    await test.step('zooming out draws the same steps smaller, and the level resets it', async () => {
+      const before = await widthOf(flows.graph.node('create_order'));
+
+      await flows.graph.zoomOut().click();
+      await expect(flows.graph.zoomLevel()).toHaveText('90%');
+      expect(await widthOf(flows.graph.node('create_order'))).toBeLessThan(before);
+
+      await flows.graph.zoomLevel().click();
+      await expect(flows.graph.zoomLevel()).toHaveText('100%');
+      expect(await widthOf(flows.graph.node('create_order'))).toBeCloseTo(before, 0);
+    });
+
+    await test.step('putting the pane away hands its width to the graph', async () => {
+      const before = await widthOf(flows.graph.viewport());
+
+      await flows.graph.inspectorToggle().click();
+      await expect(flows.designer.settings()).toHaveCount(0);
+      expect(await widthOf(flows.graph.viewport())).toBeGreaterThan(before);
+    });
+
+    await test.step('and selecting a step brings it back', async () => {
+      await selectStep(page, 'read_order');
+      await expect(page.getByTestId('flow-step-editor')).toBeVisible();
+    });
+
+    await test.step('the canvas takes the scale from bare keys', async () => {
+      await flows.graph.viewport().focus();
+
+      await page.keyboard.press('-');
+      await expect(flows.graph.zoomLevel()).toHaveText('90%');
+
+      await page.keyboard.press('0');
+      await expect(flows.graph.zoomLevel()).toHaveText('100%');
+    });
+
+    await test.step('a drag of empty canvas is a pan, and leaves the selection where it was', async () => {
+      // The strip along the bottom of the drawing is its margin, where no step or edge is drawn
+      // and none of the controls that float over the canvas stands. Measured again after the drag,
+      // because the drag is what moves it; taken at the left of the box, which is always on screen
+      // whatever the drawing is scrolled to.
+      const marginOfDrawing = async () => {
+        const drawing = (await flows.graph.root().boundingBox())!;
+        const box = (await flows.graph.viewport().boundingBox())!;
+        return { x: Math.max(drawing.x, box.x) + 80, y: drawing.y + drawing.height - 3 };
+      };
+      const scrolledTo = () => flows.graph.viewport().evaluate((box) => box.scrollLeft);
+      const before = await scrolledTo();
+      const start = await marginOfDrawing();
+      // Towards whichever side has room to scroll.
+      const travel = before > 30 ? 30 : -30;
+
+      await page.mouse.move(start.x, start.y);
+      await page.mouse.down();
+      await page.mouse.move(start.x + travel, start.y, { steps: 4 });
+      await page.mouse.up();
+      expect(await scrolledTo()).toBeCloseTo(before - travel, 0);
+      await expect(flows.graph.node('read_order')).toHaveClass(/selected/);
+
+      const corner = await marginOfDrawing();
+      await page.mouse.click(corner.x, corner.y);
+      await expect(flows.graph.node('read_order')).not.toHaveClass(/selected/);
+    });
+  });
+
+  test('U1.16 finds a step by name, and moves the selection with the arrow keys', async ({ pageWithUserData: page }) => {
+    const { flows } = buildCommonLocators(page);
+
+    await openFlowsSection(page);
+    await openFlow(page, 'linear.flow.yml');
+
+    await test.step('a query dims the steps it does not name, and Enter selects the one it does', async () => {
+      await flows.graph.searchOpen().click();
+      await flows.graph.searchInput().fill('audit');
+      await expect(flows.graph.searchCount()).toHaveText('– / 1');
+      await expect(flows.graph.node('read_order')).toHaveClass(/dimmed/);
+
+      await flows.graph.searchInput().press('Enter');
+      await expect(flows.graph.node('audit_order')).toHaveClass(/selected/);
+      await expect(flows.graph.searchCount()).toHaveText('1 / 1');
+    });
+
+    await test.step('Escape closes the box and the drawing is whole again', async () => {
+      await flows.graph.searchInput().press('Escape');
+      await expect(flows.graph.searchInput()).toHaveCount(0);
+      // The selected step's neighbour is lit again; what is still dimmed is §5.3's focus, not the query.
+      await expect(flows.graph.node('read_order')).not.toHaveClass(/dimmed/);
+    });
+
+    await test.step('the arrow keys walk the flow from the selected step', async () => {
+      await flows.graph.viewport().focus();
+      await page.keyboard.press('ArrowLeft');
+      await expect(flows.graph.node('read_order')).toHaveClass(/selected/);
+      await page.keyboard.press('ArrowLeft');
+      await expect(flows.graph.node('create_order')).toHaveClass(/selected/);
+    });
+  });
+
   test('U1.12 takes the columns from the engine\'s ranks', async ({ pageWithUserData: page }) => {
     const { flows } = buildCommonLocators(page);
 

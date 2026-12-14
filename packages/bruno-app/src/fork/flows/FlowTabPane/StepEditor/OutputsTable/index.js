@@ -49,7 +49,42 @@ const PLACEHOLDERS = {
   script: '(res) => res.body.data.id'
 };
 
+/**
+ * One object for the life of the module: the table makes its add-row from this, and a new object on
+ * a render is a new add-row — which, on a step with no outputs, is the row focus was just put in.
+ */
+const DEFAULT_ROW = { name: '', source: 'body', value: '', fallback: '' };
+
 const DEFAULT_SOURCES = ['body', 'headers', 'status', 'pre', 'script'];
+
+/**
+ * 001 §8.1's `default:` takes any value, and `null` and `""` are both defaults a flow means. So the
+ * field is the value written as JSON, and only an empty field is "no default": `null` is null, `""`
+ * is the empty string, `[]` is a list. Text that is not JSON is the string it reads as, which is what
+ * an author typing a word expects — and JSON rather than YAML because the renderer parses no YAML:
+ * the document is the engine's to read.
+ */
+const readsAsJson = (text) => {
+  try {
+    JSON.parse(text);
+    return true;
+  } catch (error) {
+    return false;
+  }
+};
+
+const defaultText = (entry) => {
+  if (!('default' in entry)) return '';
+  const held = entry.default;
+  // A string is shown bare unless that would read back as something else.
+  const bare = typeof held === 'string' && held !== '' && held === held.trim() && !readsAsJson(held);
+  return bare ? held : JSON.stringify(held);
+};
+
+const defaultOf = (text) => (readsAsJson(text) ? JSON.parse(text) : text);
+
+/** §8.1: a default is used as written, so a `{{` in one is a reference that will not be resolved. */
+const interpolates = (row) => (row.fallback || '').includes('{{');
 
 /**
  * What the file holds for one output, as the row that edits it. One `value` beside the source rather
@@ -59,10 +94,11 @@ const DEFAULT_SOURCES = ['body', 'headers', 'status', 'pre', 'script'];
  */
 const partsOf = (value) => {
   if (value && typeof value === 'object') {
-    if (typeof value.script === 'string') return { source: 'script', value: value.script };
-    return { source: String(value.from || 'body'), value: value.path === undefined ? '' : String(value.path) };
+    const fallback = defaultText(value);
+    if (typeof value.script === 'string') return { source: 'script', value: value.script, fallback };
+    return { source: String(value.from || 'body'), value: value.path === undefined ? '' : String(value.path), fallback };
   }
-  return { source: 'body', value: value === undefined || value === null ? '' : String(value) };
+  return { source: 'body', value: value === undefined || value === null ? '' : String(value), fallback: '' };
 };
 
 /**
@@ -78,17 +114,15 @@ const writtenAs = ({ name, source, value }) => {
   return { from: source, path: value };
 };
 
-/**
- * 001 §8.1's `default:` has no control here, so a row whose source or path changes keeps the one the
- * file held. The body shorthand cannot carry it, so that row is written in the mapping form instead.
- */
-const keepingDefault = (written, entry) => {
-  if (!entry || typeof entry !== 'object' || !('default' in entry)) return written;
-  const fallback = { default: entry.default };
+/** The body shorthand cannot carry a default, so a row with one is written in the mapping form. */
+const withDefault = (written, text) => {
+  if (text.trim() === '') return written;
+  const fallback = { default: defaultOf(text) };
   return typeof written === 'string' ? { path: written, ...fallback } : { ...written, ...fallback };
 };
 
-const samePart = (left, right) => left.source === right.source && left.value === right.value;
+const samePart = (left, right) =>
+  left.source === right.source && left.value === right.value && (left.fallback || '') === (right.fallback || '');
 
 /** A row keeps its uid across a re-seed, for `KeyValueSection`'s reason: a remount under the caret drops keystrokes. */
 let nextUid = 0;
@@ -114,7 +148,8 @@ const sameRows = (left, right) =>
  * and holds one output per name. A row holding nothing but its defaults is not one: that is the
  * table's own add-row.
  */
-const unnamed = (row) => !row.name.trim() && ((row.value || '').trim() !== '' || row.source !== 'body');
+const unnamed = (row) =>
+  !row.name.trim() && ((row.value || '').trim() !== '' || (row.fallback || '').trim() !== '' || row.source !== 'body');
 const unfinished = (row, index, rows) => unnamed(row) || repeats(row, index, rows);
 
 const OutputsTable = ({ step, flow, model, onPatch }) => {
@@ -135,10 +170,10 @@ const OutputsTable = ({ step, flow, model, onPatch }) => {
       const mapping = Object.fromEntries(
         heldByName(committed)
           .map((row) => {
-            const parts = { name: row.name.trim(), source: row.source, value: row.value };
+            const parts = { name: row.name.trim(), source: row.source, value: row.value, fallback: row.fallback || '' };
             // Untouched: hand back what the file held, in the form it was written in.
             if (row.entry !== undefined && samePart(partsOf(row.entry), parts)) return [parts.name, row.entry];
-            return [parts.name, keepingDefault(writtenAs(parts), row.entry)];
+            return [parts.name, withDefault(writtenAs(parts), parts.fallback)];
           })
       );
       onPatch(Object.keys(mapping).length ? { set: { outputs: mapping } } : { unset: ['outputs'] });
@@ -156,6 +191,8 @@ const OutputsTable = ({ step, flow, model, onPatch }) => {
         render: ({ row, onChange }) => (
           <select
             className="mousetrap"
+            title={(row.fallback || '').trim() ? `Default: ${row.fallback}` : undefined}
+            data-has-default={(row.fallback || '').trim() ? '' : undefined}
             value={row.source || 'body'}
             onChange={(event) => onChange(event.target.value)}
             data-testid={`flow-step-output-source-${row.uid}`}
@@ -212,7 +249,10 @@ const OutputsTable = ({ step, flow, model, onPatch }) => {
   );
 
   // A row focused and then pointed at another source, or removed, leaves the choice behind.
-  const editing = table.value.find((row) => row.uid === chosen && row.source === 'script');
+  const focused = table.value.find((row) => row.uid === chosen);
+  const editing = focused?.source === 'script' ? focused : undefined;
+  const setPart = (uid, change) =>
+    table.onChange(table.value.map((entry) => (entry.uid === uid ? { ...entry, ...change } : entry)));
 
   /** Which row an event happened in, read off the row the table drew it in. */
   const rowUidAt = (target) =>
@@ -257,10 +297,15 @@ const OutputsTable = ({ step, flow, model, onPatch }) => {
           rows={table.value}
           rowConfig={rowConfig}
           onChange={table.onChange}
-          defaultRow={{ name: '', source: 'body', value: '' }}
+          defaultRow={DEFAULT_ROW}
           showCheckbox={false}
         />
       </div>
+      {table.value.some(interpolates) ? (
+        <div className="editor-warning" role="status" data-testid="flow-step-output-default-interpolated">
+          {`A default is used as written: the {{ }} in ${table.value.filter(interpolates).map((row) => row.name || 'an unnamed output').join(', ')} is not resolved.`}
+        </div>
+      ) : null}
 
       {editing ? (
         <OutputScript
@@ -268,9 +313,26 @@ const OutputsTable = ({ step, flow, model, onPatch }) => {
           value={editing.value}
           docKey={`flow-step-output:${flow.pathname}:${step.id}:${editing.uid}`}
           names={model?.functionNames}
-          onEdit={(value) =>
-            table.onChange(table.value.map((entry) => (entry.uid === editing.uid ? { ...entry, value } : entry)))}
+          onEdit={(value) => setPart(editing.uid, { value })}
         />
+      ) : null}
+
+      {/* Under the table for the script's reason: the pane is too narrow for a fourth column, and a
+          default is set on few outputs. A row holding one is marked, so it is not found by focus alone. */}
+      {focused ? (
+        <label className="editor-output-default">
+          <span className="editor-hint">{`Default for ${focused.name || 'this output'}`}</span>
+          <input
+            type="text"
+            className="textbox"
+            autoComplete="off"
+            spellCheck="false"
+            placeholder={'none — written as JSON: null, "", 0, [1, 2]'}
+            value={focused.fallback || ''}
+            onChange={(event) => setPart(focused.uid, { fallback: event.target.value })}
+            data-testid="flow-step-output-default"
+          />
+        </label>
       ) : null}
     </div>
   );

@@ -25,6 +25,7 @@ import {
   OUTPUT_SOURCES,
   RETRY_PROPERTIES,
   ROOT_KEY_ORDER,
+  SKIP_REASONS,
   STATUSES,
   STEP_KEY_ORDER
 } from './schema/v1';
@@ -215,6 +216,8 @@ export type FlowEditModel = {
   vocabulary: {
     operators: string[];
     statuses: string[];
+    /** §14.6's reasons a step is skipped, which is what a `depends` entry's `skipReason:` takes. */
+    skipReasons: string[];
     authModes: string[];
     backoff: string[];
     jitter: string[];
@@ -1374,6 +1377,7 @@ export const readFlowEditModel = (text: string): FlowEditModel | undefined => {
     vocabulary: {
       operators: [...OPERATORS],
       statuses: STATUSES,
+      skipReasons: SKIP_REASONS,
       authModes: AUTH_MODES,
       backoff: RETRY_PROPERTIES.backoff.enum,
       jitter: RETRY_PROPERTIES.jitter.enum,

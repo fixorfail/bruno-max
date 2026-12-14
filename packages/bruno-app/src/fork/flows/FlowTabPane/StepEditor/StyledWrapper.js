@@ -260,6 +260,27 @@ const StyledWrapper = styled(Inspector)`
     }
   }
 
+  .editor-output-default {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin-top: 0.5rem;
+  }
+
+  /* A row that publishes a default says so without being focused. */
+  select[data-has-default] {
+    font-style: italic;
+  }
+
+  .editor-warning {
+    margin-top: 0.375rem;
+    padding: 0.25rem 0.5rem;
+    border-radius: 0.375rem;
+    background: var(--flow-warn-wash);
+    color: var(--flow-warn);
+    font-size: 0.75rem;
+  }
+
   .editor-error {
     margin: -0.5rem 0 0.75rem;
     font-size: ${(props) => props.theme.font.size.sm};
@@ -279,6 +300,16 @@ const StyledWrapper = styled(Inspector)`
     align-items: center;
     gap: 0.5rem 0.75rem;
     padding: 0.25rem 0;
+  }
+
+  .editor-depends-reasons {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    flex-basis: 100%;
+    gap: 0.375rem 0.75rem;
+    padding-left: 0.75rem;
+    border-left: 1px solid var(--flow-line);
   }
 
   .editor-depends-actions {

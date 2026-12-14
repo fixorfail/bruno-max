@@ -18,7 +18,7 @@ import { configureStore } from '@reduxjs/toolkit';
 import { ThemeProvider } from 'styled-components';
 import flowsReducer from 'fork/flows/slice';
 import themes from 'themes/index';
-import StepDetail from './index';
+import StepDetail, { explainingTab } from './index';
 
 /**
  * 002 §9. The pane must never assert something about the run that it is in no position to know:
@@ -728,6 +728,69 @@ describe('StepDetail', () => {
       expect(screen.getByTestId('flow-body-view-pane-response')).toHaveTextContent('"id": "pay_1"');
     });
 
+    /** §9: for a reader who reached the pane by the keyboard. */
+    it('opens on W pressed in the pane, and not while a key is text', async () => {
+      window.ipcRenderer.invoke.mockResolvedValue(exchange);
+      renderPane({ iteration: undefined });
+      await screen.findByTestId('flow-step-body-expand-response');
+      const pane = screen.getByTestId('flow-step-detail');
+
+      fireEvent.keyDown(pane, { key: 'w', metaKey: true });
+      expect(screen.queryByTestId('flow-body-view')).not.toBeInTheDocument();
+
+      fireEvent.keyDown(pane, { key: 'w' });
+      expect(screen.getByTestId('flow-body-view')).toBeInTheDocument();
+    });
+
+    /** §9: the search is the editor's own, reached by the key the editor binds it to. */
+    it('opens the body editor’s search from the pane’s Find control', async () => {
+      await openWideView();
+      const openSearch = jest.fn();
+      const editor = { focus: jest.fn(), getOption: () => ({ 'Cmd-F': openSearch }) };
+      const drawn = document.createElement('div');
+      drawn.className = 'CodeMirror';
+      drawn.CodeMirror = editor;
+      screen.getByTestId('flow-body-view-pane-response').appendChild(drawn);
+
+      fireEvent.click(screen.getByTestId('flow-body-view-find-response'));
+
+      expect(editor.focus).toHaveBeenCalled();
+      expect(openSearch).toHaveBeenCalledWith(editor);
+    });
+
+    /** §9: a body read by its structure. */
+    it('shows what a JSONPath selects from a body in that body’s place, and the body again when the filter closes', async () => {
+      await openWideView();
+
+      fireEvent.click(screen.getByTestId('flow-body-view-filter-response'));
+      fireEvent.change(screen.getByTestId('flow-body-view-filter-input-response'), { target: { value: '$.id' } });
+
+      expect(screen.getByTestId('flow-body-view-filter-result-response')).toHaveTextContent('1 match');
+      expect(screen.getByTestId('flow-body-view-pane-response')).toHaveTextContent('"pay_1"');
+      expect(screen.getByTestId('flow-body-view-pane-response')).not.toHaveTextContent('"id"');
+
+      fireEvent.keyDown(screen.getByTestId('flow-body-view-filter-input-response'), { key: 'Escape' });
+
+      expect(screen.getByTestId('flow-body-view')).toBeInTheDocument();
+      expect(screen.queryByTestId('flow-body-view-filter-input-response')).not.toBeInTheDocument();
+      expect(screen.getByTestId('flow-body-view-pane-response')).toHaveTextContent('"id": "pay_1"');
+    });
+
+    it('sets the request body against the response body, line by line', async () => {
+      await openWideView();
+
+      fireEvent.click(screen.getByTestId('flow-body-view-show-diff'));
+
+      const lines = [...screen.getByTestId('flow-body-view-diff').querySelectorAll('.body-diff-line')];
+      expect(lines.map((line) => `${line.dataset.side}:${line.textContent}`)).toEqual([
+        'both:{',
+        'request:−  "amount": 100',
+        'response:+  "id": "pay_1"',
+        'both:}'
+      ]);
+      expect(screen.queryByTestId('flow-body-view-pane-request')).not.toBeInTheDocument();
+    });
+
     it('shows one body when one is chosen', async () => {
       await openWideView();
       fireEvent.click(screen.getByTestId('flow-body-view-show-request'));
@@ -1022,6 +1085,36 @@ describe('the assertions it lists', () => {
 
     const cells = [...document.querySelectorAll('.detail-table tbody td')].map((cell) => cell.textContent);
     expect(cells).toEqual(['✗', 'res.body.items isEmpty', '[]', '']);
+  });
+});
+
+/** U2.4f, 002 §8.4 — a step the run's end selected opens on the tab that says why it failed. */
+describe('the tab that explains a failure', () => {
+  it('is Assertions when an assertion failed', () => {
+    expect(explainingTab({ assertions: [{ passed: true }, { passed: false }] })).toBe('assertions');
+  });
+
+  it('is Validation when either side broke its schema', () => {
+    expect(explainingTab({ assertions: [{ passed: true }], validation: { response: { valid: false, errors: [] } } })).toBe('validation');
+    expect(explainingTab({ validation: { request: { valid: false, errors: [] }, response: { valid: true, errors: [] } } })).toBe('validation');
+  });
+
+  /** A transport error or a timeout is said by the banner above the tabs. */
+  it('names no tab for a failure neither of them explains', () => {
+    expect(explainingTab({ assertions: [{ passed: true }], validation: { response: { valid: true, errors: [] } } })).toBeUndefined();
+    expect(explainingTab({ assertions: [] })).toBeUndefined();
+    expect(explainingTab(undefined)).toBeUndefined();
+  });
+
+  it('is the tab the pane opens on when it is given', () => {
+    renderPane({
+      iteration: undefined,
+      runDir: undefined,
+      initialTab: 'assertions',
+      node: { state: 'failed', attempts: 1, assertions: [{ expr: 'res.status eq 201', expected: 201, actual: 500, passed: false }], outputs: {} }
+    });
+
+    expect(screen.getByText('res.status eq 201')).toBeInTheDocument();
   });
 });
 

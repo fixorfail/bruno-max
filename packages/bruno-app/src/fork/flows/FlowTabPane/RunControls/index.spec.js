@@ -379,3 +379,37 @@ describe('the summary line (§8.4)', () => {
     expect(screen.queryByTestId('flow-run-elapsed')).not.toBeInTheDocument();
   });
 });
+
+/** How far a live run has got, from the outcomes §8 has already folded. */
+describe('RunControls progress', () => {
+  const steps = { diagnostics: [], params: [], isLibrary: false, nodes: [{ id: 'login' }, { id: 'order' }, { id: 'pay' }] };
+  const live = (states, extra = {}) => ({ runId: 'run-1', state: 'running', selectedIteration: 0, iterationCount: 1, steps: { 0: states }, ...extra });
+
+  it('counts the steps with an outcome against the steps of the flow', () => {
+    renderControls(live({ login: { state: 'success' }, order: { state: 'running' } }), {}, steps);
+
+    expect(screen.getByTestId('flow-run-progress-count')).toHaveTextContent('1 / 3');
+    expect(screen.getByTestId('flow-run-progress')).toHaveAttribute('aria-valuenow', '1');
+  });
+
+  /** 001 §13.2 reports a sub-flow's internals as steps; counting them would grow the total mid-run. */
+  it('leaves a sub-flow\'s internals out of both numbers', () => {
+    const withSubflow = { ...steps, nodes: [...steps.nodes, { id: 'pay/charge', parent: 'pay' }] };
+    renderControls(live({ 'login': { state: 'success' }, 'pay/charge': { state: 'success' } }), {}, withSubflow);
+
+    expect(screen.getByTestId('flow-run-progress-count')).toHaveTextContent('1 / 3');
+  });
+
+  it('is gone once the run has ended', () => {
+    renderControls({ ...live({ login: { state: 'success' } }), state: 'finished', status: 'passed', summary }, {}, steps);
+
+    expect(screen.queryByTestId('flow-run-progress')).not.toBeInTheDocument();
+  });
+
+  /** §8.3's strip is what says where each iteration of a dataset run is. */
+  it('is not drawn for a dataset run', () => {
+    renderControls(live({ login: { state: 'success' } }, { iterationCount: 4 }), {}, steps);
+
+    expect(screen.queryByTestId('flow-run-progress')).not.toBeInTheDocument();
+  });
+});

@@ -12,6 +12,7 @@ import reducer, {
   foldersCollapsed,
   foldersExpanded,
   runEventsReceived,
+  stepSelected,
   suiteEventReceived,
   suiteRunCancelled,
   pastRunLoaded,
@@ -268,6 +269,63 @@ describe('the flows slice', () => {
    * 001 §11.2 fails a run through a *skipped* step, so the counts under the word `failed` can read
    * `0 failed` — and only the engine knows which step it acted on.
    */
+  /** 002 §8.4: a run that ends failed opens on its failure, unless the reader has a step open. */
+  describe('a failed run opens on its failure', () => {
+    const end = (status, iterations = []) => ({ type: 'run:end', result: { status, summary: {}, iterations } });
+    const stepEnd = (id, status) => ({ type: 'step:end', id, index: 0, result: { id, status, attempts: 1, assertions: [] } });
+
+    it('selects the first step that failed', () => {
+      const state = withEvents(started(), 'run-1', [stepEnd('login', 'success'), stepEnd('charge', 'failed'), stepEnd('refund', 'failed'), end('failed')]);
+
+      expect(state.selectedStep[pathname]).toBe('charge');
+    });
+
+    /** §9 opens a step the run chose on what explains it, so the store says which selections were. */
+    it('records that the run made the selection, until the reader makes one', () => {
+      const failed = withEvents(started(), 'run-1', [stepEnd('charge', 'failed'), end('failed')]);
+      expect(failed.runSelectedStep[pathname]).toBe('charge');
+
+      const reselected = reducer(failed, stepSelected({ pathname, stepId: 'charge' }));
+      expect(reselected.selectedStep[pathname]).toBe('charge');
+      expect(reselected.runSelectedStep[pathname]).toBeUndefined();
+    });
+
+    it('falls back to the step the engine says decided it, when none failed', () => {
+      const state = withEvents(started(), 'run-1', [
+        stepEnd('login', 'skipped'),
+        end('failed', [{ index: 0, status: 'failed', decidedBy: ['login'] }])
+      ]);
+
+      expect(state.selectedStep[pathname]).toBe('login');
+    });
+
+    it('leaves a selection the reader made where it is', () => {
+      const reading = reducer(started(), stepSelected({ pathname, stepId: 'login' }));
+      const state = withEvents(reading, 'run-1', [stepEnd('login', 'success'), stepEnd('charge', 'failed'), end('failed')]);
+
+      expect(state.selectedStep[pathname]).toBe('login');
+      expect(state.runSelectedStep[pathname]).toBeUndefined();
+    });
+
+    it('selects nothing for a run that passed', () => {
+      const state = withEvents(started(), 'run-1', [stepEnd('login', 'success'), end('passed')]);
+
+      expect(state.selectedStep[pathname]).toBeUndefined();
+    });
+
+    /** §5.4 draws a sub-flow's steps only while it is expanded; the `uses:` step is always drawn. */
+    it('passes over a sub-flow\'s internals for the step that uses it', () => {
+      const description = { nodes: [{ id: 'pay' }, { id: 'pay/charge', parent: 'pay' }] };
+      const state = withEvents(started(undefined, { description }), 'run-1', [
+        stepEnd('pay/charge', 'failed'),
+        stepEnd('pay', 'failed'),
+        end('failed')
+      ]);
+
+      expect(state.selectedStep[pathname]).toBe('pay');
+    });
+  });
+
   describe('the verdict names the steps that decided it (§8.4)', () => {
     const ended = (iterations) =>
       withEvents(started(), 'run-1', [

@@ -114,6 +114,32 @@ const StyledWrapper = styled.div`
     border-bottom: 1px solid var(--flow-line);
   }
 
+  .body-view-filter {
+    display: flex;
+    align-items: center;
+    gap: 0.625rem;
+    padding: 0.375rem 0.5rem 0.375rem 0.75rem;
+    border-bottom: 1px solid var(--flow-line);
+
+    input {
+      flex: 1;
+      min-width: 0;
+      font-family: var(--flow-mono);
+      font-size: 0.75rem;
+    }
+  }
+
+  .body-view-filter-result {
+    font-size: 0.6875rem;
+    color: var(--flow-text-2);
+    white-space: nowrap;
+  }
+
+  .body-view-pane-header .flow-icon-button.active {
+    color: var(--flow-accent);
+    background: var(--flow-accent-wash);
+  }
+
   .body-view-summary {
     flex: 1;
     min-width: 0;

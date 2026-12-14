@@ -210,14 +210,27 @@ const withPorts = (points, source, target) => {
 
 const distance = (from, to) => Math.hypot(to.x - from.x, to.y - from.y);
 
-/** The middle of a routed edge — the middle waypoint, or halfway between the two middle ones. */
+/**
+ * The middle of a routed edge, by length along the route.
+ *
+ * Not the middle waypoint: on a route with one bend that is the bend, which sits against the box at
+ * one end — so a label centred there ran into that box, and a control drawn there stood on a port.
+ * Halfway along the line is in the corridor between the two boxes whatever the route's shape.
+ */
 export const midpointOf = (points) => {
-  const half = points.length / 2;
-  if (points.length % 2) {
-    return points[Math.floor(half)];
+  const legs = points.slice(1).map((point, index) => distance(points[index], point));
+  let remaining = legs.reduce((total, leg) => total + leg, 0) / 2;
+
+  for (let index = 0; index < legs.length; index += 1) {
+    if (remaining <= legs[index] && legs[index] > 0) {
+      const [from, to] = [points[index], points[index + 1]];
+      const along = remaining / legs[index];
+      return { x: from.x + (to.x - from.x) * along, y: from.y + (to.y - from.y) * along };
+    }
+    remaining -= legs[index];
   }
-  const [before, after] = [points[half - 1], points[half]];
-  return { x: (before.x + after.x) / 2, y: (before.y + after.y) / 2 };
+  // A route of one point, or of points all in one place.
+  return points[0];
 };
 
 /**

@@ -15,10 +15,13 @@ import Button from 'ui/Button';
  */
 
 const DEFAULT_STATUS = ['success'];
+const DEFAULT_SKIP_REASONS = ['condition-false', 'unmet-dependency', 'unresolved-dependency', 'run-cancelled'];
 
 /**
- * `skipReason:` (001 §9.1) has no control here, so it is carried through as the file wrote it — a
- * change to the entry's step or status must not drop it.
+ * `skipReason:` (001 §9.1) is carried through as the file wrote it — one value or a list — so a
+ * change to the entry's step or status does not respell it, and does not drop it either: reasons
+ * left on an entry that no longer accepts `skipped` are the author's to clear, and the control stays
+ * beside them for that.
  */
 const entryOf = (entry) => {
   if (typeof entry === 'string') return { on: entry, status: [] };
@@ -33,6 +36,9 @@ export const readDepends = (depends) => {
   if (Array.isArray(depends.all)) return { join: 'all', entries: depends.all.map(entryOf), root: false };
   return { join: 'all', entries: [], root: false };
 };
+
+const reasonsOf = (entry) =>
+  entry.skipReason === undefined ? [] : Array.isArray(entry.skipReason) ? entry.skipReason : [entry.skipReason];
 
 const isDefault = (status) => !status.length || (status.length === 1 && status[0] === DEFAULT_STATUS[0]);
 
@@ -57,6 +63,7 @@ const DependsEditor = ({ step, model, onPatch }) => {
   const current = readDepends(step.fields.depends);
   const others = model.steps.map((entry) => entry.id).filter((id) => id !== step.id);
   const statuses = model.vocabulary.statuses || ['success', 'failed', 'skipped', 'cancelled'];
+  const skipReasons = model.vocabulary.skipReasons || DEFAULT_SKIP_REASONS;
 
   const write = (next) => {
     const depends = writeDepends(next);
@@ -64,6 +71,12 @@ const DependsEditor = ({ step, model, onPatch }) => {
   };
   const update = (index, change) =>
     write({ ...current, entries: current.entries.map((entry, at) => (at === index ? { ...entry, ...change } : entry)) });
+  /** No reason checked is no `skipReason:` at all — any skip — rather than a list that accepts none. */
+  const toggleReason = (index, reason, checked) => {
+    const held = reasonsOf(current.entries[index]);
+    const next = checked ? [...held, reason] : held.filter((name) => name !== reason);
+    update(index, { skipReason: next.length ? skipReasons.filter((name) => next.includes(name)) : undefined });
+  };
 
   return (
     <div className="editor-section" data-testid="flow-step-depends">
@@ -123,6 +136,27 @@ const DependsEditor = ({ step, model, onPatch }) => {
           >
             Remove
           </Button>
+
+          {/* On its own line under the row it narrows. Drawn for held reasons as well as an accepted
+              `skipped`, so reasons that narrow nothing (001 §14.3) can be cleared where they show. */}
+          {entry.status.includes('skipped') || reasonsOf(entry).length ? (
+            <div className="editor-depends-reasons" data-testid={`flow-step-depends-${index}-reasons`}>
+              <span className="editor-hint">
+                {reasonsOf(entry).length ? 'skipped only for' : 'skipped for any reason, or only for'}
+              </span>
+              {skipReasons.map((reason) => (
+                <label key={reason} className="editor-check">
+                  <input
+                    type="checkbox"
+                    checked={reasonsOf(entry).includes(reason)}
+                    onChange={(event) => toggleReason(index, reason, event.target.checked)}
+                    data-testid={`flow-step-depends-${index}-reason-${reason}`}
+                  />
+                  {reason}
+                </label>
+              ))}
+            </div>
+          ) : null}
         </div>
       ))}
 

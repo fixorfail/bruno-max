@@ -116,6 +116,41 @@ describe('the depends editor', () => {
     expect(onPatch).toHaveBeenCalledWith({ set: { depends: [narrowed, { on: 'b', status: ['success', 'failed'] }] } });
   });
 
+  describe('skipReason (001 §9.1)', () => {
+    it('offers the reasons only on an entry that accepts skipped', () => {
+      renderEditor([{ on: 'a', status: ['success', 'skipped'] }, 'b']);
+
+      expect(screen.getByTestId('flow-step-depends-0-reasons')).toHaveTextContent('skipped for any reason, or only for');
+      expect(screen.queryByTestId('flow-step-depends-1-reasons')).not.toBeInTheDocument();
+    });
+
+    it('writes the checked reasons as a list, in the vocabulary’s order', () => {
+      const onPatch = renderEditor([{ on: 'a', status: ['success', 'skipped'], skipReason: 'run-cancelled' }]);
+
+      fireEvent.click(screen.getByTestId('flow-step-depends-0-reason-condition-false'));
+
+      expect(onPatch).toHaveBeenCalledWith({
+        set: { depends: [{ on: 'a', status: ['success', 'skipped'], skipReason: ['condition-false', 'run-cancelled'] }] }
+      });
+    });
+
+    it('removes the key with the last reason, which is any skip again', () => {
+      const onPatch = renderEditor([{ on: 'a', status: ['success', 'skipped'], skipReason: ['condition-false'] }]);
+
+      fireEvent.click(screen.getByTestId('flow-step-depends-0-reason-condition-false'));
+
+      expect(onPatch).toHaveBeenCalledWith({ set: { depends: [{ on: 'a', status: ['success', 'skipped'] }] } });
+    });
+
+    it('keeps reasons that narrow nothing in reach, so they can be cleared', () => {
+      const onPatch = renderEditor([{ on: 'a', skipReason: ['condition-false'] }]);
+
+      fireEvent.click(screen.getByTestId('flow-step-depends-0-reason-condition-false'));
+
+      expect(onPatch).toHaveBeenCalledWith({ set: { depends: ['a'] } });
+    });
+  });
+
   it('removes an entry, and the key with the last one', () => {
     const onPatch = renderEditor(['a']);
 

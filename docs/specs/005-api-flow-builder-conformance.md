@@ -540,6 +540,14 @@ each slot — never a step inside an expanded sub-flow.
 click meant for a run's value that throws away the selected step; a suggestion the flow cannot
 export.
 
+### B2.17 The canvas gestures have keys
+
+On `designer-linear`, select `a` and press `C`: a line over the drawing says a connection starts from
+`a`. Move the selection to `c` with the arrow keys — the line now says what Enter writes — and press
+Enter: `c` gains `depends: [a]`, exactly as B2.7's drag writes it. Press `C` and then Escape: the line
+goes, nothing is written, and the step stays selected. With `c` selected, `A` opens the picker to add
+a step after `c`. Neither key acts with a modifier, with nothing selected, or while a run is shown.
+
 ## 5. B3 — Opaque fields
 
 ### B3.1 A tagged value is opaque, in the model and in the editor
@@ -747,6 +755,12 @@ typed into it.
 table where a bare value silently means a body path; a function typed into a table cell; a row
 deleted mid-edit because the document could not hold it yet.
 
+**The default of the focused row** is a field under the table. It shows a held `default:` as
+JSON — `null`, `""`, `[1,"x"]`, and a plain string bare — and is empty for an output with none; a row holding one
+says so on its source. Type `0` for a body-path row: the file gains
+`{ path: …, default: 0 }`. Empty the field: the key goes and the row is the shorthand again. A default
+holding `{{` is named under the table as not resolved.
+
 ### B4.17 An output that resolved to nothing is listed as undefined
 
 Run a step declaring two outputs where one path misses. The response pane lists both: the one that
@@ -787,6 +801,14 @@ marker for its kind, so what is in scope is said per condition.
 
 *Pins 005 §6.2, 001 §9.3, §8.2.* A script form reachable only by typing its JSON; a bare condition
 turned into a list of one by an unrelated edit.
+
+### B4.21 A dependency's skip reasons are checked, not typed
+
+On `designer-linear`, add a dependency to `c` and check `skipped`: a line of 001 §14.6's four reasons
+appears under the entry, none checked, and the file's entry has no `skipReason:`. Check
+`condition-false`: the entry gains `skipReason: [condition-false]`, and the edge into `c` reads
+`[success, skipped (condition-false)]`. Uncheck it and the key is gone. An entry that does not accept
+`skipped` shows no reasons, unless the file left some on it.
 
 ## 7. B5 — One draft, two surfaces, and the run control
 

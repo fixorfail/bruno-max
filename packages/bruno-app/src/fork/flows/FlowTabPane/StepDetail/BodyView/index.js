@@ -1,6 +1,8 @@
 import React, { useState } from 'react';
 import toast from 'react-hot-toast';
-import { IconCopy, IconX } from '@tabler/icons';
+import { IconCopy, IconFilter, IconSearch, IconX } from '@tabler/icons';
+import BodyDiff from './BodyDiff';
+import { filterJson, isJson } from './compare';
 import StyledWrapper from './StyledWrapper';
 
 /**
@@ -18,7 +20,9 @@ export const BODY_VIEW_ATTRIBUTE = 'data-flow-body-view';
 const VIEWS = [
   { id: 'request', label: 'Request' },
   { id: 'response', label: 'Response' },
-  { id: 'both', label: 'Side by side' }
+  { id: 'both', label: 'Side by side' },
+  // Offered only when there are two bodies of text to set against each other.
+  { id: 'diff', label: 'Compare' }
 ];
 
 const SIDES = ['request', 'response'];
@@ -32,10 +36,32 @@ const copy = async (text) => {
   }
 };
 
+/**
+ * Opens the search the body's editor already has. The editor binds it to a key and offers no other
+ * way in, so the control asks the editor for that binding rather than keeping a second search here —
+ * which is also why a body the editor does not draw (a binary, an upload) has no control.
+ */
+const find = (pane) => {
+  const editor = pane.querySelector('.CodeMirror')?.CodeMirror;
+  if (!editor) return;
+  const keys = editor.getOption('extraKeys') || {};
+  const openSearch = keys['Cmd-F'] || keys['Ctrl-F'];
+  if (typeof openSearch !== 'function') return;
+  editor.focus();
+  openSearch(editor);
+};
+
 const BodyView = ({ stepId, status, sides, assertions, renderBody, onClose }) => {
   // Both bodies when there are two: the comparison is what the width is for.
   const [view, setView] = useState(sides.request && sides.response ? 'both' : sides.response ? 'response' : 'request');
   const [wrap, setWrap] = useState(true);
+  /** A JSONPath per body; `undefined` is a filter that is not open, `''` one that is open and empty. */
+  const [filters, setFilters] = useState({});
+  const setFilter = (side, value) => setFilters((current) => ({ ...current, [side]: value }));
+
+  const comparable = sides.request?.text !== undefined && sides.response?.text !== undefined;
+  /** What a pane shows: its body, or what an open filter with a path in it selects from that body. */
+  const filtered = (side) => (filters[side] ? filterJson(sides[side].text, filters[side]) : undefined);
 
   const shown = SIDES.filter((side) => view === 'both' || view === side);
   const failed = (assertions || []).filter((assertion) => !assertion.passed);
@@ -56,7 +82,7 @@ const BodyView = ({ stepId, status, sides, assertions, renderBody, onClose }) =>
           {status}
 
           <div className="body-view-switch" role="tablist">
-            {VIEWS.map((entry) => (
+            {VIEWS.filter((entry) => entry.id !== 'diff' || comparable).map((entry) => (
               <button
                 key={entry.id}
                 type="button"
@@ -96,25 +122,83 @@ const BodyView = ({ stepId, status, sides, assertions, renderBody, onClose }) =>
         </div>
 
         <div className={`body-view-panes${shown.length > 1 ? ' is-split' : ''}`}>
+          {view === 'diff' ? (
+            <section className="body-view-pane">
+              <BodyDiff request={sides.request.text} response={sides.response.text} wrap={wrap} />
+            </section>
+          ) : null}
           {shown.map((side) => (
             <section key={side} className="body-view-pane" data-testid={`flow-body-view-pane-${side}`}>
               <div className="body-view-pane-header">
                 <span className="flow-eyebrow">{side}</span>
                 <span className="body-view-summary">{sides[side]?.summary}</span>
+                {isJson(sides[side]?.text) ? (
+                  <button
+                    type="button"
+                    className={`flow-icon-button${filters[side] === undefined ? '' : ' active'}`}
+                    aria-label={`Filter the ${side} body with JSONPath`}
+                    aria-pressed={filters[side] !== undefined}
+                    title={`Filter the ${side} body with JSONPath`}
+                    onClick={() => setFilter(side, filters[side] === undefined ? '' : undefined)}
+                    data-testid={`flow-body-view-filter-${side}`}
+                  >
+                    <IconFilter size={15} strokeWidth={1.5} />
+                  </button>
+                ) : null}
+                {sides[side]?.text !== undefined ? (
+                  <button
+                    type="button"
+                    className="flow-icon-button"
+                    aria-label={`Find in the ${side} body`}
+                    title={`Find in the ${side} body (${/Mac/i.test(navigator.platform) ? '⌘F' : 'Ctrl+F'} in the body)`}
+                    onClick={(event) => find(event.currentTarget.closest('.body-view-pane'))}
+                    data-testid={`flow-body-view-find-${side}`}
+                  >
+                    <IconSearch size={15} strokeWidth={1.5} />
+                  </button>
+                ) : null}
                 {sides[side]?.text !== undefined ? (
                   <button
                     type="button"
                     className="flow-icon-button"
                     aria-label={`Copy the ${side} body`}
                     title={`Copy the ${side} body`}
-                    onClick={() => copy(sides[side].text)}
+                    onClick={() => copy(filtered(side)?.text ?? sides[side].text)}
                     data-testid={`flow-body-view-copy-${side}`}
                   >
                     <IconCopy size={15} strokeWidth={1.5} />
                   </button>
                 ) : null}
               </div>
-              <div className="body-view-pane-body">{renderBody(side, { wrap })}</div>
+              {filters[side] === undefined ? null : (
+                <div className="body-view-filter">
+                  <input
+                    type="text"
+                    className="flow-field"
+                    autoFocus
+                    autoComplete="off"
+                    spellCheck="false"
+                    placeholder="$.data.items[*].id"
+                    aria-label={`JSONPath over the ${side} body`}
+                    value={filters[side]}
+                    onChange={(event) => setFilter(side, event.target.value)}
+                    onKeyDown={(event) => {
+                      // Escape closes the filter it was pressed in, and the view stays.
+                      if (event.key === 'Escape') {
+                        event.stopPropagation();
+                        setFilter(side, undefined);
+                      }
+                    }}
+                    data-testid={`flow-body-view-filter-input-${side}`}
+                  />
+                  {filtered(side) ? (
+                    <span className="body-view-filter-result" data-testid={`flow-body-view-filter-result-${side}`}>
+                      {filtered(side).error || `${filtered(side).count} ${filtered(side).count === 1 ? 'match' : 'matches'}`}
+                    </span>
+                  ) : null}
+                </div>
+              )}
+              <div className="body-view-pane-body">{renderBody(side, { wrap, text: filtered(side)?.text })}</div>
             </section>
           ))}
         </div>

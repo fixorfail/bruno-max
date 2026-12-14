@@ -1,3 +1,5 @@
+import * as fs from 'fs';
+import * as os from 'os';
 import * as path from 'path';
 import { test, expect } from '../../playwright';
 import {
@@ -112,6 +114,41 @@ test.describe('U4 — inspection and history', () => {
 
       await expect(flows.detail.wideViewPane('request')).toHaveCount(0);
       await expect(flows.detail.wideViewPane('response')).toBeVisible();
+    });
+
+    await test.step('Find opens the body\'s own search, and Escape in it closes the search only', async () => {
+      const pane = flows.detail.wideViewPane('response');
+      await page.getByTestId('flow-body-view-find-response').click();
+      await pane.getByTestId('codemirror-search-input').fill('web-checkout');
+
+      await expect(pane.getByTestId('codemirror-search-result-count')).toContainText('1 /');
+      await page.screenshot({ path: '/private/tmp/claude-502/s/740416085340/scratchpad/wide-find.png' });
+
+      await page.keyboard.press('Escape');
+      await expect(pane.getByTestId('codemirror-search-bar')).toHaveCount(0);
+      await expect(flows.detail.wideView()).toBeVisible();
+      await page.getByTestId('flow-body-view-close').focus();
+    });
+
+    await test.step('a JSONPath filter shows what it selects, and Compare says an echoed body is the same', async () => {
+      const pane = flows.detail.wideViewPane('response');
+      await page.getByTestId('flow-body-view-filter-response').click();
+      await page.getByTestId('flow-body-view-filter-input-response').fill('$.channel');
+
+      await expect(page.getByTestId('flow-body-view-filter-result-response')).toHaveText('1 match');
+      await expect(pane).toContainText('web-checkout');
+      await expect(pane).not.toContainText('ord_1');
+      await page.screenshot({ path: '/private/tmp/claude-502/s/740416085340/scratchpad/wide-filter.png' });
+
+      await page.keyboard.press('Escape');
+      await expect(pane).toContainText('ord_1');
+
+      await flows.detail.wideViewShow('diff').click();
+      // The fixture's endpoint echoes its request, so there is nothing for either body to have alone.
+      await expect(page.getByTestId('flow-body-view-diff-same')).toBeVisible();
+      await page.screenshot({ path: '/private/tmp/claude-502/s/740416085340/scratchpad/wide-diff.png' });
+      await flows.detail.wideViewShow('response').click();
+      await page.getByTestId('flow-body-view-close').focus();
     });
 
     await test.step('Escape closes the view and leaves the step selected', async () => {
@@ -294,6 +331,102 @@ test.describe('U4 — inspection and history', () => {
       await expect(flows.graph.nodeStatus('never_reached')).toHaveText('');
       await expect(flows.graph.node('never_reached')).toHaveAttribute('data-status', 'pending');
     });
+  });
+
+  test('U4.23 reads a suite whole in a tab of its own, and opens a row\'s run', async ({
+    restartApp,
+    workspaceFixturePath
+  }) => {
+    expect(workspaceFixturePath, 'the workspace fixture must be present').toBeTruthy();
+    await installStoredRuns(STORED_RUNS, workspaceFixturePath!);
+
+    const app = await restartApp({});
+    const page = await app.firstWindow();
+    await page.locator('[data-app-state="loaded"]').waitFor({ timeout: 30000 });
+
+    const { flows } = buildCommonLocators(page);
+
+    await openFlowsSection(page);
+
+    await test.step('the section menu opens the newest suite', async () => {
+      await flows.section.headerActions().click();
+      await flows.section.suiteResults().click();
+
+      await expect(flows.suite.tab()).toBeVisible();
+    });
+
+    await test.step('another suite of the same root is one choice away, and lists its roster', async () => {
+      const linear = flows.suite.selector().locator('option', { hasText: '18:40:46' });
+      await flows.suite.selector().selectOption((await linear.getAttribute('value'))!);
+
+      await expect(flows.suite.row('flows/linear')).toHaveAttribute('data-outcome', 'passed');
+      await expect(flows.suite.row('flows/linear')).toContainText('3/3 passed');
+      await expect(flows.suite.count('passed')).toHaveText('1 passed');
+    });
+
+    await test.step('a row opens that run in the flow\'s own tab', async () => {
+      await flows.suite.openRun('flows/linear').click();
+
+      await expect(flows.run.status()).toHaveText('passed');
+      expect(await flowNodeStates(page)).toMatchObject({ create_order: 'success' });
+    });
+  });
+
+  test('U4.24 opens a run made elsewhere from its folder', async ({ restartApp, workspaceFixturePath }) => {
+    expect(workspaceFixturePath, 'the workspace fixture must be present').toBeTruthy();
+    // A capture no workspace owns: a directory of its own, naming flow files that exist nowhere.
+    const elsewhere = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'flow-downloaded-build-'));
+    const captureRoot = await installStoredRuns(STORED_RUNS, elsewhere);
+    const runDir = path.join(captureRoot, 'suite-2026-09-04T18-40-46Z-b69d', '2026-09-04T18-40-46Z-514b');
+
+    const app = await restartApp({});
+    const page = await app.firstWindow();
+    await page.locator('[data-app-state="loaded"]').waitFor({ timeout: 30000 });
+
+    const { flows } = buildCommonLocators(page);
+    const pick = (target: string) =>
+      app.evaluate(({ dialog }, targetPath: string) => {
+        (dialog as any).showOpenDialog = () => Promise.resolve({ canceled: false, filePaths: [targetPath] });
+      }, target);
+
+    await openFlowsSection(page);
+
+    await test.step('a run directory opens as a run, with no flow of that name in the workspace', async () => {
+      await pick(runDir);
+      await flows.section.headerActions().click();
+      await flows.section.openRunFromFolder().click();
+
+      await expect(flows.runTab.root()).toBeVisible();
+      await expect(flows.runTab.status()).toHaveText('passed');
+      expect(await flowNodeStates(page)).toMatchObject({ create_order: 'success' });
+    });
+
+    await test.step('a step\'s capture is read from the opened location', async () => {
+      await selectStep(page, 'create_order');
+      await openStepTab(page, 'response');
+
+      await expect(flows.detail.row('Status')).toContainText('200');
+    });
+
+    await test.step('the capture directory itself opens its newest suite', async () => {
+      await pick(captureRoot);
+      await flows.section.headerActions().click();
+      await flows.section.openRunFromFolder().click();
+
+      await expect(flows.suite.tab()).toBeVisible();
+    });
+
+    await test.step('a folder that is in no .bruno-runs opens nothing and says what to pick', async () => {
+      const unrelated = path.join(elsewhere, 'notes');
+      await fs.promises.mkdir(unrelated, { recursive: true });
+      await pick(unrelated);
+      await flows.section.headerActions().click();
+      await flows.section.openRunFromFolder().click();
+
+      await expect(page.getByText(/Pick a \.bruno-runs folder/)).toBeVisible();
+    });
+
+    await fs.promises.rm(elsewhere, { recursive: true, force: true });
   });
 
   test('U4.11 reaches the raw editor from the row menu, as its own tab', async ({ pageWithUserData: page }) => {

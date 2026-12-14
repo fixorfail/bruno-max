@@ -44,6 +44,12 @@ const initialState = {
   /** pathname -> the stepId whose detail pane is open (002 §9). */
   selectedStep: {},
   /**
+   * §8.4: the step a run's end selected, by flow — kept apart from `selectedStep` because §9's pane
+   * treats the two differently. A step the reader chose opens where the pane was left; one the run
+   * chose opens on what explains the failure. Cleared by any selection the reader makes.
+   */
+  runSelectedStep: {},
+  /**
    * pathname -> the run panel's configuration (002 §7.2) — params, concurrency, dataset.
    *
    * Keyed by path for the reason `sources` is: `RequestTabPanel` renders only the focused tab, so a
@@ -218,6 +224,23 @@ const nodesFor = (run, iteration) => {
 };
 
 /**
+ * The step a failed run is opened on: the first that failed, in the order the run reached them, and
+ * otherwise the first the engine says decided the verdict (001 §13.2) — a run can fail through a
+ * step that did not, which §8.4's chips exist for.
+ *
+ * A sub-flow's internals are passed over. They are drawn only while their `uses:` step is expanded
+ * (§5.4), and selecting a step that is not on the drawing would open the pane on nothing visible;
+ * the `uses:` step fails with them and is.
+ */
+const firstFailure = (run) => {
+  const iteration = run.selectedIteration || 0;
+  const nodes = run.steps[iteration] || {};
+  const internal = new Set((run.description?.nodes || []).filter((node) => node.parent).map((node) => node.id));
+  const failed = Object.keys(nodes).find((id) => nodes[id].state === 'failed' && !internal.has(id));
+  return failed || (run.decidedBy[iteration] || []).find((id) => !internal.has(id));
+};
+
+/**
  * 002 §8.2's node states. The four terminal ones are 001 §14.6's, unrenamed — R6 asserts the UI
  * paraphrases none of them, so a step's status is stored exactly as the engine reported it.
  */
@@ -346,6 +369,15 @@ const applyEvent = (state, event) => {
        * other diagnostics describe the *file* (§6), which is a different question with the same word.
        */
       run.diagnostics = event.result.diagnostics || [];
+      // §8.4: a run that ends failed opens on its failure. Only into an empty selection — a reader
+      // with a step open has said what they are reading, and the verdict is not a reason to move it.
+      if (run.status === 'failed' && !state.selectedStep[pathname]) {
+        const failure = firstFailure(run);
+        if (failure) {
+          state.selectedStep[pathname] = failure;
+          state.runSelectedStep[pathname] = failure;
+        }
+      }
       break;
 
     default:
@@ -781,6 +813,7 @@ const slice = createSlice({
     stepSelected: (state, action) => {
       const { pathname, stepId } = action.payload;
       state.selectedStep[pathname] = stepId;
+      delete state.runSelectedStep[pathname];
     },
 
     /** 002 §4.3 — the file's text, read when the raw editor opens. */
@@ -1032,6 +1065,7 @@ const slice = createSlice({
         state.descriptions,
         state.runs,
         state.selectedStep,
+        state.runSelectedStep,
         state.configurations,
         state.sources,
         state.documentAnchors

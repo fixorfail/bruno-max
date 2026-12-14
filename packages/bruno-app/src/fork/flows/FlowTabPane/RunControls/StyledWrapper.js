@@ -108,6 +108,32 @@ const StyledWrapper = styled.div`
     }
   }
 
+  .run-progress {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-left: auto;
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--flow-text-2);
+  }
+
+  .run-progress-track {
+    width: 7rem;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--flow-line-strong);
+    overflow: hidden;
+  }
+
+  .run-progress-fill {
+    display: block;
+    height: 100%;
+    border-radius: 2px;
+    background: var(--flow-accent);
+    transition: width 240ms var(--flow-ease);
+  }
+
   .run-summary {
     display: inline-flex;
     align-items: center;

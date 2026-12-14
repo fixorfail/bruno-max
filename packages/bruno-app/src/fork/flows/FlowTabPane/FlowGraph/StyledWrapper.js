@@ -39,6 +39,23 @@ const StyledWrapper = styled.div`
      The SVG itself is deliberately left at its own width. It carries explicit width and height, so
      capping it would scale a twelve-step flow down to unreadable instead of letting this box
      scroll to it. */
+  /* Over the drawing, at its top: the state a key started has to be readable where the keys go. */
+  .flow-connect-hint {
+    position: absolute;
+    top: 0.75rem;
+    left: 50%;
+    z-index: 2;
+    transform: translateX(-50%);
+    padding: 0.375rem 0.875rem;
+    border: 1px solid var(--flow-accent);
+    border-radius: 999px;
+    background: var(--flow-panel);
+    color: var(--flow-text);
+    font-size: 0.75rem;
+    white-space: nowrap;
+    box-shadow: var(--flow-shadow);
+  }
+
   .flow-graph-viewport {
     flex: 1;
     min-height: 0;
@@ -52,6 +69,19 @@ const StyledWrapper = styled.div`
     background-image: radial-gradient(var(--flow-dot) 1px, transparent 1.5px);
     background-size: 22px 22px;
     background-attachment: local;
+    outline: none;
+
+    /* §5.2: the whole box holds the gesture's cursor, and a drag across a label is not a selection. */
+    &.is-panning {
+      cursor: grabbing;
+      user-select: none;
+    }
+
+    /* Only for the keyboard: a ring on every click of the canvas would frame the drawing each time
+       a step was selected. */
+    &:focus-visible {
+      box-shadow: inset 0 0 0 2px var(--flow-accent-wash);
+    }
   }
 
   .edge path {
@@ -108,8 +138,20 @@ const StyledWrapper = styled.div`
 
   /* The value that never arrived (§5.3). The mark is on the label rather than on the stroke because
      the label is what names the missing value and is the target the hover explanation hangs off. */
-  .edge-unproduced .edge-label {
+  .edge-unproduced .edge-label,
+  .edge-label-unproduced {
     fill: var(--flow-danger);
+  }
+
+  /* A whole name, drawn over the boxes it is too wide to fit between: the outline is what keeps it
+     legible where it crosses one. */
+  .edge-labels-full {
+    pointer-events: none;
+  }
+
+  .edge-label-full {
+    fill: var(--flow-text);
+    stroke-width: 5px;
   }
 
   /**
@@ -271,26 +313,6 @@ const StyledWrapper = styled.div`
   .flow-insert-between:hover .flow-insert,
   .flow-insert-between .flow-insert:focus-visible {
     opacity: 1;
-  }
-
-  .flow-insert-first {
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    padding: 0.5rem 1rem;
-    font-size: 0.8125rem;
-    font-weight: 500;
-    color: var(--flow-accent);
-    background: var(--flow-accent-wash);
-    border: 1px dashed var(--flow-accent);
-    border-radius: 999px;
-    transition: background-color 0.3s var(--flow-ease), color 0.3s var(--flow-ease);
-
-    &:hover {
-      color: var(--flow-on-accent);
-      background: var(--flow-accent-solid);
-    }
   }
 
   /* 002 §5.6's side panels — the inputs to the left of the drawing and the exports to its right, in

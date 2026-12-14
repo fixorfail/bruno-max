@@ -172,6 +172,41 @@ describe('FlowGraph edge label width', () => {
   });
 
   /** The run's own answer is the better one, and elision must not displace it. */
+  /** §5.3: one step's edges have room for whole names; the whole drawing at once does not. */
+  it('writes the name out whole on the edges of the step under the pointer', () => {
+    const { container } = renderGraphOf(named('verifiedCompanyIdentifier'), {});
+
+    fireEvent.mouseEnter(screen.getByTestId('flow-node-echo'));
+
+    expect(labels(container).map((label) => label.textContent)).toEqual(['verifiedCompanyIdentifier']);
+    expect(labels(container)[0]).toHaveClass('edge-label-full');
+
+    fireEvent.mouseLeave(screen.getByTestId('flow-node-echo'));
+
+    expect(labels(container)[0].textContent).toMatch(/…$/);
+  });
+
+  /** 001 §9.1: a narrowed `skipped` is a different condition from any skip, and reads as one. */
+  it('names the skips a conditional edge accepts when the entry narrows them', () => {
+    const { container } = renderGraphOf({
+      ...description,
+      edges: [{ from: 'bearer_check', to: 'echo', kind: 'depends', status: ['success', 'skipped'], skipReason: ['condition-false'] }]
+    }, {});
+
+    fireEvent.mouseEnter(screen.getByTestId('flow-node-echo'));
+
+    expect(labels(container).map((label) => label.textContent)).toEqual(['[success, skipped (condition-false)]']);
+  });
+
+  it('leaves a label that already fits where it is when its step is focused', () => {
+    const { container } = renderGraphOf(named('token'), {});
+
+    fireEvent.mouseEnter(screen.getByTestId('flow-node-echo'));
+
+    expect(labels(container)).toHaveLength(1);
+    expect(labels(container)[0]).not.toHaveClass('edge-label-full');
+  });
+
   it('keeps the value on hover when the run has one', () => {
     const { container } = renderGraphOf(named('verifiedCompanyIdentifier'), {
       bearer_check: { state: 'success', outputs: { verifiedCompanyIdentifier: 'co_1' } },
@@ -244,6 +279,24 @@ describe('FlowGraph node text', () => {
   });
 
   /** The method is its own element so the stylesheet can colour it; the path is not part of it. */
+  it('says what a finished step cost: its attempts when it retried, and how long it took', () => {
+    const { container } = renderGraphOf(longNames, { echo: { state: 'success', attempts: 3, durationMs: 1240 } }, false);
+
+    expect(content(container, 'echo')).toHaveTextContent('3 attempts · 1.24s');
+  });
+
+  it('leaves the attempts out for a step that took one, and everything out for one that never ran', () => {
+    const { container } = renderGraphOf(
+      longNames,
+      { echo: { state: 'success', attempts: 1, durationMs: 310 }, [longNames.nodes[0].id]: { state: 'skipped', reason: 'dependency-failed' } },
+      false
+    );
+
+    expect(content(container, 'echo')).toHaveTextContent('0.31s');
+    expect(content(container, 'echo')).not.toHaveTextContent('attempt');
+    expect(screen.queryByTestId(`flow-node-progress-${longNames.nodes[0].id}`)).toBeNull();
+  });
+
   it('marks the method apart from the path', () => {
     const { container } = renderGraphOf(description, {});
     const method = content(container, 'echo').querySelector('.node-method');
@@ -800,6 +853,22 @@ describe('FlowGraph selection', () => {
         />
       </ThemeProvider>
     );
+
+  /** §5.2: a drag of the empty canvas pans, and its release is not the click that clears. */
+  it('does not clear the selection at the end of a drag of the canvas', () => {
+    const onSelectStep = jest.fn();
+    renderSelectable('echo', onSelectStep);
+    const svg = screen.getByTestId('flow-graph');
+
+    fireEvent.mouseDown(svg, { button: 0, clientX: 300, clientY: 300 });
+    fireEvent.mouseMove(window, { clientX: 240, clientY: 300 });
+    fireEvent.mouseUp(window);
+    fireEvent.click(svg);
+    expect(onSelectStep).not.toHaveBeenCalled();
+
+    fireEvent.click(svg);
+    expect(onSelectStep).toHaveBeenCalledWith(null);
+  });
 
   it('clears the selection when the selected step is clicked again', () => {
     const onSelectStep = jest.fn();
@@ -1647,5 +1716,317 @@ describe('L13.4 — FlowGraph and the iterations of a loop', () => {
     const { container } = renderGraphOf(description, { echo: { state: 'success', attempts: 1 } });
 
     expect(container.querySelector('[data-testid="flow-node-progress-echo"]')).toBeNull();
+  });
+});
+
+/**
+ * 002 §5.2 — the scale. The drawing is one SVG with a viewBox, so zooming is its drawn size and
+ * nothing in it moves; these hold that the controls change that size and only that.
+ */
+describe('FlowGraph zoom', () => {
+  const drawnWidth = () => Number(screen.getByTestId('flow-graph').getAttribute('width'));
+
+  it('opens at 100%', () => {
+    renderGraph({});
+
+    expect(screen.getByTestId('flow-zoom-level')).toHaveTextContent('100%');
+  });
+
+  it('draws the same viewBox larger when zoomed in', () => {
+    renderGraph({});
+    const svg = screen.getByTestId('flow-graph');
+    const viewBox = svg.getAttribute('viewBox');
+    const width = drawnWidth();
+
+    fireEvent.click(screen.getByTestId('flow-zoom-in'));
+
+    expect(screen.getByTestId('flow-zoom-level')).toHaveTextContent('125%');
+    expect(drawnWidth()).toBeCloseTo(width * 1.25);
+    expect(svg.getAttribute('viewBox')).toBe(viewBox);
+  });
+
+  it('goes back to 100% from the level itself', () => {
+    renderGraph({});
+    const width = drawnWidth();
+
+    fireEvent.click(screen.getByTestId('flow-zoom-out'));
+    fireEvent.click(screen.getByTestId('flow-zoom-out'));
+    expect(drawnWidth()).toBeLessThan(width);
+
+    fireEvent.click(screen.getByTestId('flow-zoom-level'));
+    expect(drawnWidth()).toBe(width);
+  });
+
+  /** §5.2: bare keys on the canvas. With ⌘ or Ctrl they are the app's own zoom. */
+  it('answers to the keys on the canvas, and leaves the command key\'s to the app', () => {
+    renderGraph({});
+    const viewport = screen.getByTestId('flow-graph-viewport');
+    const level = screen.getByTestId('flow-zoom-level');
+
+    fireEvent.keyDown(viewport, { key: '+' });
+    expect(level).toHaveTextContent('125%');
+
+    fireEvent.keyDown(viewport, { key: '-' });
+    fireEvent.keyDown(viewport, { key: '-' });
+    expect(level).toHaveTextContent('90%');
+
+    fireEvent.keyDown(viewport, { key: '0' });
+    expect(level).toHaveTextContent('100%');
+
+    fireEvent.keyDown(viewport, { key: '=', metaKey: true });
+    expect(level).toHaveTextContent('100%');
+  });
+
+  it('does not take a key typed into the find box', () => {
+    renderGraph({});
+
+    fireEvent.click(screen.getByTestId('flow-search-open'));
+    fireEvent.keyDown(screen.getByTestId('flow-search-input'), { key: '-' });
+
+    expect(screen.getByTestId('flow-zoom-level')).toHaveTextContent('100%');
+  });
+
+  it('zooms on the wheel only with ctrl or cmd held', () => {
+    renderGraph({});
+    const viewport = screen.getByTestId('flow-graph-viewport');
+    const width = drawnWidth();
+
+    fireEvent.wheel(viewport, { deltaY: -200 });
+    expect(drawnWidth()).toBe(width);
+
+    fireEvent.wheel(viewport, { deltaY: -200, ctrlKey: true });
+    expect(drawnWidth()).toBeGreaterThan(width);
+  });
+
+  /** A flow that fits has nothing off screen to find. */
+  it('draws no map while the drawing fits its box', () => {
+    renderGraph({});
+
+    expect(screen.queryByTestId('flow-minimap')).toBeNull();
+  });
+
+  it('draws the map, with a mark per step, once the drawing overflows', () => {
+    renderGraph({});
+    const viewport = screen.getByTestId('flow-graph-viewport');
+    Object.defineProperty(viewport, 'scrollWidth', { configurable: true, value: 2000 });
+    Object.defineProperty(viewport, 'clientWidth', { configurable: true, value: 600 });
+
+    fireEvent.scroll(viewport);
+
+    expect(screen.getByTestId('flow-minimap').querySelectorAll('.flow-minimap-node')).toHaveLength(2);
+  });
+});
+
+/** 002 §5.2 — finding a step without the pointer. */
+describe('FlowGraph find and keys', () => {
+  const renderSelectable = (selectedStep) => {
+    const onSelectStep = jest.fn();
+    const onFocusInspector = jest.fn();
+    render(
+      <ThemeProvider theme={theme}>
+        <FlowGraph
+          description={description}
+          nodeStates={{}}
+          diagnostics={[]}
+          selectedStep={selectedStep}
+          expandedSubflows={[]}
+          showDataEdges
+          onSelectStep={onSelectStep}
+          onFocusInspector={onFocusInspector}
+          onToggleSubflow={() => {}}
+        />
+      </ThemeProvider>
+    );
+    return { onSelectStep, onFocusInspector };
+  };
+
+  it('opens the find box on its control, and dims the steps the query does not name', () => {
+    renderSelectable();
+
+    fireEvent.click(screen.getByTestId('flow-search-open'));
+    fireEvent.change(screen.getByTestId('flow-search-input'), { target: { value: 'echo' } });
+
+    expect(screen.getByTestId('flow-search-count')).toHaveTextContent('– / 1');
+    expect(screen.getByTestId('flow-node-echo')).not.toHaveClass('dimmed');
+    expect(screen.getByTestId('flow-node-bearer_check')).toHaveClass('dimmed');
+  });
+
+  /** A typo must not grey out the whole drawing. */
+  it('dims nothing for a query that names no step', () => {
+    renderSelectable();
+
+    fireEvent.click(screen.getByTestId('flow-search-open'));
+    fireEvent.change(screen.getByTestId('flow-search-input'), { target: { value: 'nothing-like-this' } });
+
+    expect(screen.getByTestId('flow-search-count')).toHaveTextContent('No steps');
+    expect(screen.getByTestId('flow-node-echo')).not.toHaveClass('dimmed');
+  });
+
+  it('selects the next match on Enter, and closes on Escape', () => {
+    const { onSelectStep } = renderSelectable();
+
+    fireEvent.keyDown(screen.getByTestId('flow-graph-viewport'), { key: 'f', metaKey: true });
+    fireEvent.change(screen.getByTestId('flow-search-input'), { target: { value: 'post' } });
+    fireEvent.keyDown(screen.getByTestId('flow-search-input'), { key: 'Enter' });
+    expect(onSelectStep).toHaveBeenCalledWith('bearer_check');
+
+    fireEvent.keyDown(screen.getByTestId('flow-search-input'), { key: 'Escape' });
+    expect(screen.queryByTestId('flow-search-input')).toBeNull();
+    expect(screen.getByTestId('flow-node-echo')).not.toHaveClass('dimmed');
+  });
+
+  it('moves the selection along the flow with the arrow keys', () => {
+    const { onSelectStep } = renderSelectable('bearer_check');
+
+    fireEvent.keyDown(screen.getByTestId('flow-graph-viewport'), { key: 'ArrowRight' });
+
+    expect(onSelectStep).toHaveBeenCalledWith('echo');
+  });
+
+  it('leaves the arrow keys to a field', () => {
+    const { onSelectStep } = renderSelectable('bearer_check');
+
+    fireEvent.click(screen.getByTestId('flow-search-open'));
+    fireEvent.keyDown(screen.getByTestId('flow-search-input'), { key: 'ArrowRight' });
+
+    expect(onSelectStep).not.toHaveBeenCalled();
+  });
+
+  it('hands the keyboard to the pane on Enter, when a step is selected', () => {
+    const { onFocusInspector } = renderSelectable('echo');
+
+    fireEvent.keyDown(screen.getByTestId('flow-graph-viewport'), { key: 'Enter' });
+
+    expect(onFocusInspector).toHaveBeenCalled();
+  });
+});
+
+/** 005 §5.1 — an empty flow names what makes one, and each line is the control that does it. */
+describe('FlowGraph empty flow', () => {
+  const renderEmpty = (apis) => {
+    const onAddApi = jest.fn();
+    const onInsertStep = jest.fn();
+    render(
+      <ThemeProvider theme={theme}>
+        <FlowGraph
+          description={{ ...description, apis, nodes: [], edges: [] }}
+          nodeStates={{}}
+          diagnostics={[]}
+          expandedSubflows={[]}
+          showDataEdges
+          editable
+          onAddApi={onAddApi}
+          onInsertStep={onInsertStep}
+          onSelectStep={() => {}}
+          onToggleSubflow={() => {}}
+        />
+      </ThemeProvider>
+    );
+    return { onAddApi, onInsertStep };
+  };
+
+  it('points at binding an API first, on a flow that binds none', () => {
+    const { onAddApi, onInsertStep } = renderEmpty([]);
+
+    fireEvent.click(screen.getByTestId('flow-empty-add-api'));
+    expect(onAddApi).toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('flow-insert-first'));
+    expect(onInsertStep).toHaveBeenCalledWith({});
+    expect(screen.getByTestId('flow-insert-first')).not.toHaveClass('primary');
+  });
+
+  it('makes the first request the next thing to do once an API is bound', () => {
+    renderEmpty([{ alias: 'orders' }]);
+
+    expect(screen.getByTestId('flow-insert-first')).toHaveClass('primary');
+    expect(screen.getByTestId('flow-empty-add-api')).toHaveTextContent('Bind another');
+  });
+
+  it('draws none of it once the flow has a step', () => {
+    renderGraph({});
+
+    expect(screen.queryByTestId('flow-empty')).toBeNull();
+  });
+});
+
+/** 005 §5.6 — the builder's two canvas gestures, without the pointer. */
+describe('FlowGraph builder keys', () => {
+  const graphWith = (selectedStep, handlers, editable = true) => (
+    <ThemeProvider theme={theme}>
+      <FlowGraph
+        description={description}
+        nodeStates={{}}
+        diagnostics={[]}
+        selectedStep={selectedStep}
+        expandedSubflows={[]}
+        showDataEdges
+        editable={editable}
+        onSelectStep={() => {}}
+        onFocusInspector={handlers.onFocusInspector}
+        onToggleSubflow={() => {}}
+        onInsertStep={handlers.onInsertStep}
+        onDeleteStep={() => {}}
+        onConnect={handlers.onConnect}
+        onDisconnect={() => {}}
+      />
+    </ThemeProvider>
+  );
+  const handlersOf = () => ({ onInsertStep: jest.fn(), onConnect: jest.fn(), onFocusInspector: jest.fn() });
+  const press = (key, init = {}) => fireEvent.keyDown(screen.getByTestId('flow-graph-viewport'), { key, ...init });
+
+  it('opens the picker after the selected step on A', () => {
+    const handlers = handlersOf();
+    render(graphWith('echo', handlers));
+
+    press('a');
+
+    expect(handlers.onInsertStep).toHaveBeenCalledWith({ after: 'echo' });
+  });
+
+  it('leaves both keys alone with a modifier, with nothing selected, and on a graph that is not editable', () => {
+    const handlers = handlersOf();
+    const { rerender } = render(graphWith('echo', handlers));
+    press('a', { metaKey: true });
+    rerender(graphWith(undefined, handlers));
+    press('a');
+    press('c');
+    rerender(graphWith('echo', handlers, false));
+    press('a');
+    press('c');
+
+    expect(handlers.onInsertStep).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('flow-connect-hint')).not.toBeInTheDocument();
+  });
+
+  it('connects from the step C was pressed on to the step Enter is pressed on', () => {
+    const handlers = handlersOf();
+    const { rerender } = render(graphWith('echo', handlers));
+
+    press('c');
+    expect(screen.getByTestId('flow-connect-hint')).toHaveTextContent('Connecting from echo');
+
+    rerender(graphWith('bearer_check', handlers));
+    expect(screen.getByTestId('flow-connect-hint')).toHaveTextContent('Enter makes bearer_check depend on echo');
+    press('Enter');
+
+    expect(handlers.onConnect).toHaveBeenCalledWith({ from: 'echo', to: 'bearer_check' });
+    expect(handlers.onFocusInspector).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('flow-connect-hint')).not.toBeInTheDocument();
+  });
+
+  it('ends the connection on Escape without connecting, and on Enter over its own source', () => {
+    const handlers = handlersOf();
+    render(graphWith('echo', handlers));
+
+    press('c');
+    press('Escape');
+    expect(screen.queryByTestId('flow-connect-hint')).not.toBeInTheDocument();
+
+    press('c');
+    press('Enter');
+
+    expect(handlers.onConnect).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('flow-connect-hint')).not.toBeInTheDocument();
   });
 });

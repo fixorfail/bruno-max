@@ -1,5 +1,6 @@
 import get from 'lodash/get';
 import find from 'lodash/find';
+import { basenameOf } from './runLocation';
 import {
   describeStarted,
   describeSucceeded,
@@ -533,7 +534,6 @@ export const openPastRun = ({ flow, entry, stepIds }) => async (dispatch) => {
 const suiteId = () => `${Math.random().toString(16).slice(2, 10)}${Date.now().toString(16)}`;
 
 /** Separators are the host's, so a Windows directory is split on both. */
-const basenameOf = (dir) => (dir || '').split(/[\\/]/).filter(Boolean).pop() || '';
 
 /**
  * §10: the suites under `.bruno-runs/` for one scope, newest first — the roster a retry is selected

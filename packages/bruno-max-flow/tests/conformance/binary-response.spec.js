@@ -6,14 +6,21 @@
  * into QuickJS and into `node:vm` in the same way. The engine does not unzip and does not parse CSV:
  * the fixture flow brings those helpers in `lib/binary.js`.
  */
-const fs = require('fs');
 const path = require('path');
 
 const { normalizeFlow, parseDocument } = require('../../src/document');
 const { runFlow, validate, variant, FLOWS } = require('./harness');
+const { storedZip } = require('./zip');
 
 const FIXTURE = 'regressions/r9-binary-response.flow.yml';
-const ZIP = fs.readFileSync(path.join(FLOWS, 'regressions', 'files', '1099-export.zip'));
+/** The 1099 export: a cover note first, so the flow must find the CSV by its name and not by its position. */
+const ZIP = storedZip([
+  { name: 'README.txt', text: '1099-NEC export for tax year 2025.\n' },
+  {
+    name: '1099-nec.csv',
+    text: 'recipient_id,tin_last4,box1_amount\nvendor-1,6789,1250.00\nvendor-2,4321,980.50\n'
+  }
+]);
 /** Bytes that are not valid UTF-8: a lone continuation byte, `fe`/`ff`, and a broken two-byte sequence. */
 const NOT_UTF8 = Buffer.from([0x00, 0x01, 0x80, 0xfe, 0xff, 0xc3, 0x28, 0x7f]);
 

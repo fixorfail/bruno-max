@@ -8,7 +8,9 @@ import { css } from 'styled-components';
  * selects a set by its `mode`, so every dark theme draws the same flows screens.
  *
  * Green, amber and red mean a run outcome and nothing else (002 §8.2). The accent is violet for that
- * reason: it marks selection and controls, and it cannot be read as an outcome.
+ * reason: it marks selection and controls, and it cannot be read as an outcome. The `code-*` tokens
+ * keep to the same rule — a string in a response body is not a passed step — so syntax is drawn in
+ * the blues and violets around the accent.
  */
 const TOKENS = {
   dark: {
@@ -38,7 +40,12 @@ const TOKENS = {
     'info': '#62b8ff',
     'shadow': 'inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 12px 32px -12px rgba(0, 0, 0, 0.7)',
     'node-shadow': 'drop-shadow(0 10px 14px rgba(0, 0, 0, 0.45))',
-    'scrim': 'rgba(4, 5, 8, 0.6)'
+    'scrim': 'rgba(4, 5, 8, 0.6)',
+    'code-property': '#a9b8ff',
+    'code-string': '#7fd1e0',
+    'code-number': '#c9a5ff',
+    'code-keyword': '#9a9bff',
+    'code-definition': '#8fc1ff'
   },
   light: {
     'canvas': '#f3f4f7',
@@ -67,7 +74,12 @@ const TOKENS = {
     'info': '#1b66c9',
     'shadow': '0 1px 2px rgba(16, 20, 32, 0.05), 0 14px 32px -16px rgba(16, 20, 32, 0.22)',
     'node-shadow': 'drop-shadow(0 6px 10px rgba(16, 20, 32, 0.12))',
-    'scrim': 'rgba(16, 20, 32, 0.28)'
+    'scrim': 'rgba(16, 20, 32, 0.28)',
+    'code-property': '#3b3fb8',
+    'code-string': '#0f6e86',
+    'code-number': '#7a3fc0',
+    'code-keyword': '#4b43e0',
+    'code-definition': '#1b66c9'
   }
 };
 
@@ -75,10 +87,86 @@ const TOKENS = {
 export const flowTokens = (mode) => TOKENS[mode === 'light' ? 'light' : 'dark'];
 
 /**
+ * A code editor inside a flows surface, in the flows colours.
+ *
+ * The editor is upstream's `CodeEditor`, which colours itself from the app theme and offers no hook
+ * to change that. Its rules are `!important` under one class, so these are written under the
+ * surface's class three times over to outrank them from the outside; upstream's stylesheet is
+ * untouched. Variable highlighting and lint marks are left as the editor draws them.
+ */
+const flowCode = css`
+  &&& div.CodeMirror {
+    color: var(--flow-text);
+    background: var(--flow-sunken);
+  }
+
+  &&& .editor-shell {
+    border-color: var(--flow-line-strong);
+    border-radius: 9px;
+  }
+
+  &&& .CodeMirror-gutters {
+    background: var(--flow-sunken);
+    border-right: 1px solid var(--flow-line);
+  }
+
+  &&& .CodeMirror-linenumber,
+  &&& .CodeMirror-foldgutter {
+    color: var(--flow-text-3);
+  }
+
+  &&& .CodeMirror-cursor {
+    border-left-color: var(--flow-text);
+  }
+
+  &&& .CodeMirror-selected,
+  &&& .CodeMirror-focused .CodeMirror-selected {
+    background: var(--flow-accent-wash);
+  }
+
+  &&& .CodeMirror-activeline-background {
+    background: var(--flow-accent-wash);
+  }
+
+  &&& .cm-s-default,
+  &&& .cm-s-monokai {
+    span.cm-property {
+      color: var(--flow-code-property) !important;
+    }
+    span.cm-string {
+      color: var(--flow-code-string) !important;
+    }
+    span.cm-number,
+    span.cm-atom {
+      color: var(--flow-code-number) !important;
+    }
+    span.cm-keyword {
+      color: var(--flow-code-keyword) !important;
+    }
+    span.cm-def,
+    span.cm-tag {
+      color: var(--flow-code-definition) !important;
+    }
+    span.cm-variable,
+    span.cm-variable-2 {
+      color: var(--flow-text) !important;
+    }
+    span.cm-comment {
+      color: var(--flow-text-3) !important;
+    }
+    span.cm-operator,
+    span.cm-tag.cm-bracket {
+      color: var(--flow-text-2) !important;
+    }
+  }
+`;
+
+/**
  * The tokens as `--flow-*` custom properties, for the root of a flows surface.
  *
  * Every flows stylesheet reads `var(--flow-…)`, so a surface that renders outside the flow tab — a
- * dialog in a portal — must include this fragment on its own root.
+ * dialog in a portal — must include this fragment on its own root. It carries the code editor's
+ * colours with it, so an editor is in the flows palette wherever the tokens are.
  */
 export const flowVars = css`
   ${(props) =>
@@ -87,6 +175,7 @@ export const flowVars = css`
       .join('\n')}
   --flow-ease: cubic-bezier(0.32, 0.72, 0, 1);
   --flow-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  ${flowCode}
 `;
 
 /**

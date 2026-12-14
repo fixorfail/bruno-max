@@ -361,6 +361,29 @@ and the two only differ on a machine where the branches settled out of order.
 
 ---
 
+### U1.15 The drawing is scaled on request, and the pane gives way to it
+
+A flow opens at 100%. Zooming out draws the same steps smaller and the level reads `90%`; clicking
+the level returns the drawing to the size it opened at. Putting the pane away removes it and the
+graph's box grows by its width; selecting a step brings the pane back on that step.
+
+With the canvas focused, `+` and `-` step the scale and `0` returns it to 100%; the same keys with ⌘
+or Ctrl held change nothing here. Dragging empty canvas scrolls the drawing and leaves the selected
+step selected; a press on empty canvas that does not travel clears the selection as before.
+
+*Pins 002 §5.2 and §9.* The failures this is between: a flow that opens already scaled, which is the
+unreadable graph §5.2 exists to refuse, and a pane that stays hidden when a step is selected, which
+is a click that appears to do nothing.
+
+### U1.16 A step is found by name, and the arrow keys walk the flow
+
+With the find box open, a query naming one step of three dims the other two and counts one match;
+Enter selects it. Escape closes the box and nothing is dimmed. From the selected step, the left
+arrow selects the step before it, and again the one before that.
+
+*Pins 002 §5.2.* The failure this guards: a find box that greys the drawing and selects nothing, and
+arrow keys that scroll the box under a selection that does not move.
+
 ## 4. U2 — A live run
 
 ### U2.1 Steps advance in dependency order
@@ -411,6 +434,16 @@ while no node is red, which is what this has to explain.
 *Pins 002 §8.2, §9, and 001 §14.6's message.* This is the one outcome where every visible node is
 green or grey and the run is still red; a UI showing only the reason leaves the person who ran it
 reading the flow file to work out which value went missing.
+
+### U2.4f A failed run opens on the step and the tab that explain it
+
+Run a flow whose step fails an assertion, with nothing selected. When the run ends, that step is
+selected and the pane is open on **Assertions**, showing the failed row — and it is so even when the
+pane had been put away. Putting it away again hides it, with the step still selected. A step the
+reader selects themselves opens on the tab the pane always opens on.
+
+*Pins 002 §8.4, §9.* The implementation that looks right opens every failed step on Assertions: a
+step that failed on a transport error has no assertion rows at all, and its reason is above the tabs.
 
 ### U2.4b The missing value is marked on the edge it should have travelled
 
@@ -723,6 +756,17 @@ no node reads as selected. Clicking a *different* node moves the selection rathe
 *Pins 002 §9.* There is no other control that clears it — a pane with no close button and a selection
 that only ever moves is a graph that cannot be returned to watching the run (§5.2's follow and §5.3's
 focus both answer to nothing being selected). The move-don't-clear half is what a naive toggle breaks.
+
+### U4.1b Both bodies open at the width of the tab
+
+Run `linear`, select `create_order` and open the response body in the wide view (§9): each pane names
+its call and shows its body, and the view is wider than the inspector. Choosing *Response* gives that
+body the whole width. **Find** on a body opens that body's own search: type a word the body holds and
+the count reads `1 / 1`; Escape in the search closes the search and the view stays open. **Filter** on the
+response with `$.channel`: the pane shows the one match in the body's place and reads `1 match`, and
+Escape in the field brings the body back. **Compare** shows the lines each body has alone, or says
+the two bodies are the same. Escape in
+the view closes it and leaves the step selected.
 
 ### U4.2 Assertion results show expected and actual
 
@@ -1054,8 +1098,9 @@ component is lost on the one gesture most likely to precede reopening it.
 With folders nested two deep and all collapsed, the section header's three-dot menu — beside the `+`,
 not inside it — holds **`Expand All Folders`** and **`Collapse All Folders`**. Expanding reveals every
 flow at every depth in one gesture; collapsing returns the section to folder rows alone. Both items
-are present whichever state the tree is in, and **the menu itself is absent** when the workspace's
-flows sit in no folders at all. The `+` opens the create form directly.
+are present whichever state the tree is in, and **neither is in the menu** when the workspace's
+flows sit in no folders at all — the menu then holds what else applies, and always U4.24's
+`Open run from folder…`. The `+` opens the create form directly.
 
 With a second workspace's flows also watched, collapsing here does not touch the folders opened
 there: switching to that workspace shows them still open.
@@ -1164,6 +1209,46 @@ pane — [005](./005-api-flow-builder.md) §7.4 and B5.9 — because three surfa
 saved* separately is how they come to disagree.
 
 ---
+
+### U4.23 A suite is read whole in a tab of its own
+
+Run a folder of flows so that one passes and one fails. The section header's menu then holds
+**`Suite results`**, and choosing it opens a tab that lists **every flow of the roster** with its
+outcome, a count per outcome, and — once each run's summary has been read — its step counts and
+duration. A flow that never opened a run directory is still a row, marked `no run`.
+
+**`Open run`** on a row opens that flow's own tab with that run loaded: the same graph and node
+states the run selector would show. For a roster line whose flow this scope does not list, it opens
+a run tab instead, drawn from the description the run recorded.
+
+Run one flow on its own from its tab: when it ends, **`Suite results`** is in the menu without the
+section being reopened, and opens the suite that run wrote.
+
+A suite that re-ran another names it and links to it; a second suite in the same root appears in the
+tab's selector, and choosing it opens that suite.
+
+*Pins 002 §10.* The wrong implementation that looks right is one that rebuilds the roster in the
+renderer from the flows it knows: it loses exactly the rows this tab exists for — the invalid, the
+skipped, and every flow of a suite made elsewhere.
+
+### U4.24 A run made elsewhere opens from its folder
+
+Copy a `.bruno-runs` directory to a location no workspace owns. **`Open run from folder…`**, in the
+section header's menu, opens the directory dialog; picking that directory, or the folder holding it,
+opens its newest suite. Picking a suite directory opens that suite, and picking a run directory opens
+that run — its graph, its node states, and each step's request and response — with no flow of that
+name in the workspace.
+
+Picking a directory that is in no `.bruno-runs` opens nothing and **says what to pick**. A run
+directory copied out without its `.bruno-runs` parent is one of these.
+
+Every read names the opened location as its `scopeRoot`, and the host refuses a `dir` outside
+`<scopeRoot>/.bruno-runs` exactly as it does for a local run.
+
+*Pins 002 §10, §11.2, §11.3.* Two wrong implementations look right: one that relaxes §11.2's
+containment for "external" directories, which makes the renderer's `dir` an arbitrary file read; and
+one that copies the capture into the workspace's own `.bruno-runs`, which mixes another machine's
+runs into the local flow's history.
 
 ## 7. U5 — The host boundary
 
@@ -1575,12 +1660,15 @@ UI inventing a word where the engine gave it one — not the engine explaining i
 | U1.9a | §5.1 | A step id drawn across the graph instead of inside its own box |
 | U1.9d | §5.1 | A step that changes what it sends saying so nowhere on its box, or saying it in a colour that reads as a verdict |
 | U1.13 | §5.5 | A stage rule clipped off the edge of the drawing, or a name read through a running step's halo |
+| U1.15 | §5.2, §9 | A flow that opens already scaled down, or a hidden pane that stays hidden when a step is selected |
+| U1.16 | §5.2 | A query that dims the drawing and selects nothing, or arrow keys that scroll instead of moving the selection |
 | U2.1–U2.3 | §8.2, §9 | A poll that looks like a hang, or like a series of steps that each finished |
 | U2.4 | §8.2 | One grey "skipped" state |
 | U2.4a | §8.2, §9 | A red run whose graph is entirely green and grey, explaining itself nowhere |
 | U2.4b | §5.3, §8.2 | The missing value marked on neither end of the path it never crossed, or on every edge into the consumer |
 | U2.4c | §8.4 | A summary reading `failed` over `0 failed`, accounting for the difference nowhere |
 | U2.4d | §8.1 | A run that died leaving the view running forever, and a Cancel with nothing to cancel |
+| U2.4f | §8.4, §9 | Every failed step opened on Assertions, or a failure selected into a pane nobody can see |
 | U2.4e | §8.2, §9 | A halo and a spinner still going for a step whose run has ended |
 | U2.5, U2.6 | §7.1, §8.2 | Cancel reported as failure; cleanup looking hung |
 | U2.7 | §8.3 | Iterations overlaid on one graph |
@@ -1611,6 +1699,8 @@ UI inventing a word where the engine gave it one — not the engine explaining i
 | U4.16 | §4.5 | A scripts folder that resolves implicitly, or a section that lists every `.js` in the tree |
 | U4.16a | §4.5, §4.4 | A script's menu copied from a flow's; a rename that moves the file out of the folder that lists it |
 | U4.17 | §4.5, §11.3 | A timer writing a half-typed prelude into every flow that names it; a guard on the extension rather than the directory |
+| U4.23 | §10 | A roster rebuilt in the renderer, losing the flows that never ran or are not in this workspace |
+| U4.24 | §10, §11.2, §11.3 | Containment relaxed for a directory from elsewhere, or another machine's runs copied into the local history |
 | U4.21 | §4.1, §10, §11.3 | A rerun that refuses a rebuilt roster, or hides itself when the answer is "nothing to retry" |
 | U5.1–U5.3 | §7.2, §11.3 | Tiers merged in main, or a secret flattened in the renderer |
 | U5.4–U5.6 | §11.3, §8.1, §4.1 | A cancel that misses, a batch that mixes runs, a watcher a broken flow defeats |

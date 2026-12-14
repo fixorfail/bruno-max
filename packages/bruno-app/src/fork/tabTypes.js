@@ -16,6 +16,12 @@
  * open different files entirely — a `.js` helper and a data file, neither of which has a run view or
  * a graph.
  */
-export const FORK_TAB_TYPES = ['flow', 'flow-yaml', 'flow-script', 'flow-fixture', 'flow-connectors'];
+/**
+ * §10's two record tabs are keyed on a *directory* under `.bruno-runs/` rather than on a file: a
+ * suite's, and a run's that has no flow in the workspace to open into. Neither is restored with the
+ * session — the snapshot writes the tabs of flows it knows, and these are views of a capture that
+ * may not be there tomorrow.
+ */
+export const FORK_TAB_TYPES = ['flow', 'flow-yaml', 'flow-script', 'flow-fixture', 'flow-connectors', 'flow-suite', 'flow-run'];
 
 export const isForkTab = (tab) => FORK_TAB_TYPES.includes(tab?.type);

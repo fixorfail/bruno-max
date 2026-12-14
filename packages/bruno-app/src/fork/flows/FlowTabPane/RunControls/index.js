@@ -94,6 +94,25 @@ const RunOptionsTrigger = forwardRef(({ disabled }, ref) => (
   </div>
 ));
 
+const SETTLED_STATES = new Set(['success', 'failed', 'skipped', 'cancelled']);
+
+/**
+ * How far a live run has got: the steps of the flow that have an outcome, out of the steps it has.
+ *
+ * Counted over the flow's own steps. A sub-flow's internals report as steps too (001 §13.2), and
+ * counting them would make the total grow as the run reached each `uses:` — a bar that moves
+ * backward. A `dataset:` run has no single count to give, and §8.3's strip already says where each
+ * of its iterations is.
+ */
+export const runProgress = (run, description) => {
+  const steps = (description?.nodes || []).filter((node) => !node.parent);
+  if (!steps.length || run.iterationCount > 1) {
+    return undefined;
+  }
+  const states = run.steps?.[0] || {};
+  return { done: steps.filter((step) => SETTLED_STATES.has(states[step.id]?.state)).length, total: steps.length };
+};
+
 /**
  * §8.4's elapsed time, from 001 §13.2's `RunResult.duration`.
  *
@@ -102,7 +121,7 @@ const RunOptionsTrigger = forwardRef(({ disabled }, ref) => (
  * before the field existed, and for an interrupted one that never wrote a summary: nothing is drawn
  * rather than a zero, which would claim the run took no time at all.
  */
-const elapsed = (duration) => {
+export const elapsed = (duration) => {
   if (typeof duration !== 'number') {
     return undefined;
   }
@@ -144,6 +163,7 @@ const RunControls = ({ flow, description, run, configuration, onConfigurationCha
   const savesFirst = Boolean(draft?.dirty) && !blockedReason;
   const blocked = blockedReason !== undefined;
   const isRunning = run?.state === 'running';
+  const progress = isRunning ? runProgress(run, description) : undefined;
   /**
    * §7.1: cancel has been asked for and 001 §11.3's cleanup steps are running. The control says so
    * rather than staying on Cancel — a flow with `depends: [{ status: [cancelled] }]` steps keeps
@@ -233,6 +253,23 @@ const RunControls = ({ flow, description, run, configuration, onConfigurationCha
         onConfigurationChange={onConfigurationChange}
         disabled={isRunning}
       />
+
+      {progress ? (
+        <div
+          className="run-progress"
+          role="progressbar"
+          aria-label="Steps finished"
+          aria-valuemin={0}
+          aria-valuemax={progress.total}
+          aria-valuenow={progress.done}
+          data-testid="flow-run-progress"
+        >
+          <span className="run-progress-track">
+            <span className="run-progress-fill" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
+          </span>
+          <span data-testid="flow-run-progress-count">{`${progress.done} / ${progress.total}`}</span>
+        </div>
+      ) : null}
 
       {run?.summary ? (
         <div className="run-summary" data-testid="flow-run-summary">

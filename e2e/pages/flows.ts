@@ -18,6 +18,19 @@ export const buildFlowLocators = (page: Page) => {
   const detail = page.getByTestId('flow-step-detail');
 
   return {
+    /** §10's suite tab. Rows are identified by the flow's id, as the roster records it. */
+    suite: {
+      tab: () => page.getByTestId('flow-suite-tab'),
+      selector: () => page.getByTestId('flow-suite-selector'),
+      row: (id: string) => page.getByTestId(`flow-suite-row-${id}`),
+      count: (outcome: string) => page.getByTestId(`flow-suite-count-${outcome}`),
+      openRun: (id: string) => page.getByTestId(`flow-suite-open-${id}`)
+    },
+    /** §10's run tab: a run read from its own directory. */
+    runTab: {
+      root: () => page.getByTestId('flow-run-tab'),
+      status: () => page.getByTestId('flow-run-tab-status')
+    },
     /** §4.1's sidebar section. Collapsed on launch — `openFlowsSection` is what opens it. */
     section: {
       root: () => section,
@@ -26,6 +39,10 @@ export const buildFlowLocators = (page: Page) => {
       empty: () => section.locator('.flows-empty'),
       groupLabel: (label: string) => section.locator('.flow-group-label').filter({ hasText: label }),
       subgroup: (key: 'libraries' | 'scripts' | 'fixtures') => page.getByTestId(`flow-subgroup-${key}`),
+      /** The header's three-dot menu, and §10's two entries in it. */
+      headerActions: () => page.getByTestId('flows-header-actions'),
+      suiteResults: () => page.getByTestId('flow-suite-open'),
+      openRunFromFolder: () => page.getByTestId('flow-open-run-from-disk'),
       /** Rows and folders are identified by their bucket-relative path, as the section builds them. */
       row: (relativePath: string) => page.getByTestId(`flow-row-${relativePath}`),
       rowName: (relativePath: string) => page.getByTestId(`flow-row-${relativePath}`).locator('.flow-name'),
@@ -68,6 +85,18 @@ export const buildFlowLocators = (page: Page) => {
     graph: {
       root: () => graph,
       viewport: () => page.getByTestId('flow-graph-viewport'),
+      /** 002 §5.2's scale: the controls over the drawing, and the map drawn once it overflows. */
+      zoomIn: () => page.getByTestId('flow-zoom-in'),
+      zoomOut: () => page.getByTestId('flow-zoom-out'),
+      zoomLevel: () => page.getByTestId('flow-zoom-level'),
+      zoomFit: () => page.getByTestId('flow-zoom-fit'),
+      minimap: () => page.getByTestId('flow-minimap'),
+      /** §5.2's find box, over the top left of the drawing. */
+      searchOpen: () => page.getByTestId('flow-search-open'),
+      searchInput: () => page.getByTestId('flow-search-input'),
+      searchCount: () => page.getByTestId('flow-search-count'),
+      /** §9: puts the pane beside the graph away, and brings it back. */
+      inspectorToggle: () => page.getByTestId('flow-inspector-toggle'),
       node: (stepId: string) => page.getByTestId(`flow-node-${stepId}`),
       nodeStatus: (stepId: string) => page.getByTestId(`flow-node-${stepId}`).locator('.node-status'),
       nodeAttempts: (stepId: string) => page.getByTestId(`flow-node-${stepId}`).locator('.node-attempts'),
@@ -182,7 +211,7 @@ export const buildFlowLocators = (page: Page) => {
       expandBody: (side: 'request' | 'response') => page.getByTestId(`flow-step-body-expand-${side}`),
       wideView: () => page.getByTestId('flow-body-view'),
       wideViewPane: (side: 'request' | 'response') => page.getByTestId(`flow-body-view-pane-${side}`),
-      wideViewShow: (view: 'request' | 'response' | 'both') => page.getByTestId(`flow-body-view-show-${view}`),
+      wideViewShow: (view: 'request' | 'response' | 'both' | 'diff') => page.getByTestId(`flow-body-view-show-${view}`),
       expandSubflow: () => page.getByTestId('flow-step-expand-subflow'),
       empty: () => detail.locator('.detail-empty'),
       /** What the body area says in place of a capture — §9's five different absences. */

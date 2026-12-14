@@ -7,6 +7,8 @@ import styled from 'styled-components';
 const StyledWrapper = styled.div`
   display: flex;
   flex-direction: column;
+  /* Focused from the graph by Enter; the card is not a control and draws no ring of its own. */
+  outline: none;
   /* Never sized by flex distribution: the graph is what absorbs spare room. The width is the one the
      split hands down; the width here is the one a reset returns to, and the floor for a render that
      has no split beside it. */

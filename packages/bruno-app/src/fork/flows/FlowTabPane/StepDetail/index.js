@@ -38,6 +38,23 @@ const TABS = ['request', 'response', 'assertions', 'validation'];
 const DEFAULT_TAB = 'response';
 
 /**
+ * §8.4: the tab that says why a step failed, for a step the run's end selected.
+ *
+ * A failed assertion is on *Assertions* and a schema violation on *Validation*; neither is visible
+ * from the response the pane otherwise opens on. Every other failure — a transport error, an
+ * exhausted retry, a timeout — is said by the banner above the tabs, so it names no tab.
+ */
+export const explainingTab = (node) => {
+  if ((node?.assertions || []).some((assertion) => !assertion.passed)) {
+    return 'assertions';
+  }
+  if (['request', 'response'].some((side) => node?.validation?.[side]?.valid === false)) {
+    return 'validation';
+  }
+  return undefined;
+};
+
+/**
  * What each tab has to say about a step that never dispatched — 001 §11.2's skips, and a step
  * cancelled before it sent anything. There is no capture and never will be one, and every tab is
  * describing the same absence from its own side.
@@ -264,7 +281,7 @@ const Body = ({ body, side, fill, wrap, onExpand }) => {
           type="button"
           className="flow-icon-button detail-body-expand"
           aria-label={`Open the ${side} body in the wide view`}
-          title="Open in the wide view"
+          title="Open in the wide view (W)"
           onClick={onExpand}
           data-testid={`flow-step-body-expand-${side}`}
         >
@@ -600,9 +617,9 @@ const absenceFor = ({ captureStatus, perAttempt, tab, attempt, loopIteration }) 
  * past one alike. Reading the run control's checkbox instead makes unchecking it erase the captures
  * of a run that already happened, which no setting for the *next* run should be able to do.
  */
-const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir, iteration, width, onExpandSubflow }) => {
+const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir, iteration, width, onExpandSubflow, initialTab }) => {
   const dispatch = useDispatch();
-  const [tab, setTab] = useState(DEFAULT_TAB);
+  const [tab, setTab] = useState(initialTab || DEFAULT_TAB);
   /**
    * `null` is "no attempt chosen", which is not the same as having chosen the one the pane happens
    * to be showing: it is what keeps a running step following its newest settled attempt instead of
@@ -618,6 +635,19 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
    */
   const [read, setRead] = useState({ status: 'idle' });
   const [wideView, setWideView] = useState(false);
+  const wideViewReady = read.status === 'loaded';
+  /**
+   * §9: `W` in the pane opens the wide view, for a reader who came here by the keyboard (§5.2's
+   * Enter). A bare key, so it is left alone wherever a key is text: a field, or an editor.
+   */
+  const openWideViewOnKey = (event) => {
+    const typing = event.target.closest('input, textarea, select, .CodeMirror');
+    if (event.key.toLowerCase() !== 'w' || event.metaKey || event.ctrlKey || event.altKey || typing || !wideViewReady) {
+      return;
+    }
+    event.preventDefault();
+    setWideView(true);
+  };
 
   // Also on the run, because §10 can swap a past run under a step that stays selected — and attempt
   // 4 of a poll is not an attempt the run replacing it need have made.
@@ -767,6 +797,7 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
       activeTab={tab}
       onSelectTab={setTab}
       tabTestId={(name) => `flow-step-tab-${name}`}
+      onKeyDown={openWideViewOnKey}
     >
       {absence ? (
         <div className="detail-empty">
@@ -888,9 +919,15 @@ const StepDetail = ({ stepId, node, declaredOutputs, running, scopeRoot, runDir,
             }
           }}
           assertions={assertions}
-          renderBody={(side, { wrap }) =>
+          // `text` is what the view's filter selected from the body, shown in the body's place.
+          renderBody={(side, { wrap, text }) =>
             capture?.[side] ? (
-              <Body body={capture[side].body} side={side} fill wrap={wrap} />
+              <Body
+                body={text === undefined ? capture[side].body : { kind: 'text', contentType: 'application/json', text }}
+                side={side}
+                fill
+                wrap={wrap}
+              />
             ) : (
               <div className="detail-empty">{NOTHING_SENT[side]}</div>
             )}

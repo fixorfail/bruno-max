@@ -14,7 +14,10 @@ const StyledWrapper = styled.div`
   .flow-toolbar {
     display: flex;
     align-items: center;
-    gap: 0.625rem;
+    /* A row too narrow for its controls moves whole controls to a second line. Without this they
+       all shrink instead, and each label breaks between its own words. */
+    flex-wrap: wrap;
+    gap: 0.375rem 0.625rem;
     padding: 0.375rem 1rem;
     font-size: 0.75rem;
     color: var(--flow-text-2);
@@ -25,6 +28,7 @@ const StyledWrapper = styled.div`
       display: inline-flex;
       align-items: center;
       gap: 0.375rem;
+      white-space: nowrap;
     }
 
     /* A toggle is drawn as a chip that is lit while it is on. The checkbox stays in the markup and
@@ -153,7 +157,8 @@ const StyledWrapper = styled.div`
   }
 
   /* The target is wider than the grip it draws: 4px is too narrow to catch, and a wide bar would
-     read as a border between the canvas and the panel that floats on it. */
+     read as a border between the canvas and the panel that floats on it. §10's run tab draws the
+     same handle (FlowRunTabPane/StyledWrapper.js): one inspector, two tabs. */
   .flow-split-handle {
     position: relative;
     flex: 0 0 auto;
@@ -259,6 +264,26 @@ const StyledWrapper = styled.div`
 
   /* One push to the end of the row, not two: after the save state the count follows it directly, or
      the two auto margins split the spare room and strand the save state in the middle. */
+  .flow-inspector-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 8px;
+    color: var(--flow-text-3);
+    transition: background 160ms var(--flow-ease), color 160ms var(--flow-ease);
+
+    &:hover {
+      background: var(--flow-accent-wash);
+      color: var(--flow-text);
+    }
+
+    &[aria-pressed='true'] {
+      color: var(--flow-accent);
+    }
+  }
+
   .flow-designer-state ~ .flow-warnings,
   .flow-designer-readonly ~ .flow-warnings {
     margin-left: 0;
@@ -266,6 +291,7 @@ const StyledWrapper = styled.div`
 
   .flow-warnings-count {
     border-bottom: 1px dotted currentColor;
+    white-space: nowrap;
   }
 
   .flow-warnings-list {

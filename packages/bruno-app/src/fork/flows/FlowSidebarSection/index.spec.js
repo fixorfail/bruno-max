@@ -18,7 +18,7 @@ jest.mock('react-hot-toast', () => {
 });
 
 import toast from 'react-hot-toast';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { DndProvider } from 'react-dnd';
 import { HTML5Backend } from 'react-dnd-html5-backend';
@@ -970,21 +970,22 @@ describe('FlowSidebarSection', () => {
       });
 
       /**
-       * The menu is absent when there is nothing behind it, rather than opening onto an empty list —
-       * which now takes both of its possible contents being empty. 003 §2's flow count is the other,
-       * and it is offered only where it could change something (more than one flow to run), so a
-       * section with one flow and no folders still has no menu at all.
+       * Folding and 003 §2's flow count are each offered only where they could change something, so
+       * a section with one flow and no folders carries neither. What it still carries is §10's
+       * open-from-folder, the one entry that needs nothing in the workspace.
        */
-      it('take the menu with them when the section holds no folders and one flow', () => {
+      it('leave the menu holding only open-from-folder when the section holds no folders and one flow', () => {
         renderSection({ flows: [flows[0]], workspaces, activeWorkspaceUid: 'one' });
 
-        expect(screen.queryByTestId('flows-header-actions')).not.toBeInTheDocument();
-        expect(screen.getByTestId('flows-header-add')).toBeInTheDocument();
+        openHeaderMenu();
+
+        expect(screen.getByTestId('flow-open-run-from-disk')).toBeInTheDocument();
+        expect(screen.queryByTestId('flows-header-actions-menu-expand-folders')).not.toBeInTheDocument();
+        expect(screen.queryByTestId('flow-parallel-4')).not.toBeInTheDocument();
       });
 
       /**
-       * With more than one flow the menu carries 003 §2's count even without folders — the rule is
-       * that it is never *empty*, not that folders are the only thing that can fill it.
+       * With more than one flow the menu carries 003 §2's count even without folders.
        */
       it('leave the menu holding the flow count when there is more than one flow to run', () => {
         renderSection({ flows, workspaces, activeWorkspaceUid: 'one' });
@@ -1050,6 +1051,28 @@ describe('FlowSidebarSection', () => {
 
       await openMenu({ flows: workspaceFlows, workspaces, activeWorkspaceUid: 'one' });
 
+      expect(screen.getByTestId('flow-rerun-failed')).toHaveTextContent('Rerun failed flows (1)');
+    });
+
+    /** A flow run on its own writes a suite directory too, and no suite event says so. */
+    it('finds the suite a single run just wrote, when that run ends', async () => {
+      const held = {};
+      listing(held);
+      const { store } = renderSection({ flows: workspaceFlows, workspaces, activeWorkspaceUid: 'one' });
+      const pathname = '/home/dev/workspace-one/flows/checkout.flow.yml';
+      const events = (list) => store.dispatch({ type: 'flows/runEventsReceived', payload: { runId: 'run-1', events: list } });
+
+      await act(async () => {
+        events([{ type: 'run:start', flow: pathname, iterationCount: 1 }]);
+      });
+      Object.assign(held, workspaceSuite([record(pathname, 'failed')]));
+      await act(async () => {
+        events([{ type: 'run:end', result: { status: 'failed', summary: {}, iterations: [] } }]);
+      });
+
+      fireEvent.click(screen.getByTestId('flows-header-actions'));
+
+      expect(await screen.findByTestId('flow-suite-open')).toBeInTheDocument();
       expect(screen.getByTestId('flow-rerun-failed')).toHaveTextContent('Rerun failed flows (1)');
     });
 

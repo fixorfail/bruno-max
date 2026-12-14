@@ -2740,8 +2740,9 @@ in the mapping form when the row was a body shorthand.
 **Pins:** §8.2's `res.base64`; §5.2's `config.scriptBytesLimit`; §13.2's `bytes`.
 
 `fixtures/flows/regressions/r9-binary-response.flow.yml` is the 1099 export case: `start` begins an
-export, `poll` reads it, `download` gets a real ZIP (`files/1099-export.zip`, two stored entries) and
-compares the first CSV row to a value from `start`. `form` gets eight bytes that are not valid UTF-8.
+export, `poll` reads it, `download` gets a real ZIP of two stored entries, which the test builds in
+memory (`zip.js`), and compares the first CSV row to a value from `start`. `form` gets eight bytes
+that are not valid UTF-8.
 The helpers are in `lib/binary.js` and use only the globals that QuickJS has.
 
 | Case | Expected |

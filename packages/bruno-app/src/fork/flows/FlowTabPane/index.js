@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import find from 'lodash/find';
+import { IconLayoutSidebarRight } from '@tabler/icons';
 import { usePersistedState } from 'hooks/usePersistedState';
 import { addTab } from 'providers/ReduxStore/slices/tabs';
 import { uuid } from 'utils/common';
+import { getPlatformModifierKey } from 'utils/common/platform';
 import { useTrailingSplit } from 'fork/hooks/useTrailingSplit';
 import { useAutoSave } from 'fork/hooks/useAutoSave';
 import { useDraftDescribe } from 'fork/hooks/useDraftDescribe';
@@ -12,12 +14,12 @@ import { applyFlowEdit, describeFlow, readFlowSource, saveFlowSource, scopeRootO
 import { documentAnchored, stepSelected, iterationSelected, configurationChanged, runClosed, sourceReverted, editUndone, editRedone } from '../slice';
 import { collectionUidForScope } from '../collectionScope';
 import SaveState from '../SaveState';
-import FlowGraph from './FlowGraph';
+import FlowGraph, { CONNECTING_ATTRIBUTE } from './FlowGraph';
 import IterationStrip from './IterationStrip';
 import SuiteStrip from './SuiteStrip';
 import RunControls from './RunControls';
 import FlowSettings from './FlowSettings';
-import StepDetail from './StepDetail';
+import StepDetail, { explainingTab } from './StepDetail';
 import { BODY_VIEW_ATTRIBUTE } from './StepDetail/BodyView';
 import StepEditor from './StepEditor';
 import OperationPicker from './OperationPicker';
@@ -327,6 +329,7 @@ const FlowTabPane = ({ tab }) => {
   const described = useSelector((state) => state.flows.descriptions[tab.pathname]);
   const run = useSelector((state) => state.flows.runs[tab.pathname]);
   const selectedStep = useSelector((state) => state.flows.selectedStep[tab.pathname]);
+  const runSelectedStep = useSelector((state) => state.flows.runSelectedStep[tab.pathname]);
   const source = useSelector((state) => state.flows.sources[tab.pathname]);
   const autoSaveEnabled = useSelector((state) => Boolean(state.app.preferences?.autoSave?.enabled));
 
@@ -368,6 +371,22 @@ const FlowTabPane = ({ tab }) => {
     minTrailing: MIN_INSPECTOR_WIDTH
   });
   const appliedInspectorWidth = dragging ? dragSize : inspectorWidth;
+
+  /**
+   * §9: the pane can be put away, to give the drawing the whole tab. Kept beside the width, so a
+   * reader who wants the graph alone is not asked again for every flow.
+   *
+   * **Selecting a step brings it back.** A selection is a request to read or edit that step, and
+   * the pane is the only place that happens; a click that selected a step and showed nothing would
+   * read as a click that did nothing.
+   */
+  const [inspectorHidden, setInspectorHidden] = usePersistedState({ key: 'flows-inspector-hidden', default: false });
+  const selectStep = (stepId) => {
+    if (stepId) {
+      setInspectorHidden(false);
+    }
+    dispatch(stepSelected({ pathname: flow.pathname, stepId }));
+  };
 
   // §6: `describeFlow` runs when a flow is opened and again on every watcher change, which clears
   // the stored description — so this reloads whenever the file behind the tab moves.
@@ -447,7 +466,7 @@ const FlowTabPane = ({ tab }) => {
     // The step just added is the one the author is about to fill in, so it is selected and §6's
     // editor opens on it — by the id the engine derived and reported, which nothing here could know.
     if (!replace && result.ok && result.inserted?.length) {
-      dispatch(stepSelected({ pathname: flow.pathname, stepId: result.inserted[0] }));
+      selectStep(result.inserted[0]);
     }
   };
 
@@ -494,6 +513,27 @@ const FlowTabPane = ({ tab }) => {
    * here rather than in the YAML tab, whose ⌘Z is the code editor's own; the two are never ambiguous
    * because a keystroke lands in one tab. A field's own undo is left to the field.
    */
+  // §6.8: a stored run with no step selected has no pane to show or hide.
+  const hasInspector = Boolean(selectedStep || editable);
+
+  /**
+   * §8.4: a step the run's end selected is shown even over a hidden pane, and opens on the tab that
+   * explains it. The verdict is the one thing the reader has not seen yet, and a failed run that
+   * selected a step into a pane nobody can see would read as a run that selected nothing.
+   *
+   * Hiding the pane again is a selection the reader has now made about that step, so it is recorded
+   * as one — which is what lets the preference win from then on.
+   */
+  const openedByRun = Boolean(selectedStep) && runSelectedStep === selectedStep;
+  const inspectorShown = hasInspector && (!inspectorHidden || openedByRun);
+  const toggleInspector = () => {
+    if (inspectorHidden && openedByRun) {
+      dispatch(stepSelected({ pathname: flow.pathname, stepId: selectedStep }));
+      return;
+    }
+    setInspectorHidden(!inspectorHidden);
+  };
+
   const onKeyDown = (event) => {
     const command = event.metaKey || event.ctrlKey;
     const inField = ['INPUT', 'TEXTAREA', 'SELECT'].includes(event.target.tagName) || event.target.isContentEditable;
@@ -510,6 +550,12 @@ const FlowTabPane = ({ tab }) => {
       return;
     }
 
+    if (command && event.key === '.' && hasInspector) {
+      event.preventDefault();
+      toggleInspector();
+      return;
+    }
+
     if ((event.key === 'Delete' || event.key === 'Backspace') && editable && selectedStep && !inField && !picker) {
       event.preventDefault();
       deleteStep(selectedStep);
@@ -520,7 +566,9 @@ const FlowTabPane = ({ tab }) => {
     // key as well as the drawing's background. Not while a dialog or the wide body view is up —
     // Escape is theirs.
     const inBodyView = Boolean(event.target.closest(`[${BODY_VIEW_ATTRIBUTE}]`));
-    if (event.key === 'Escape' && selectedStep && !inField && !picker && !bindingDialog && !inBodyView) {
+    // A connection being made from the keyboard ends on the same key, and keeps the selection.
+    const connecting = Boolean(event.currentTarget.querySelector(`[${CONNECTING_ATTRIBUTE}]`));
+    if (event.key === 'Escape' && selectedStep && !inField && !picker && !bindingDialog && !inBodyView && !connecting) {
       event.preventDefault();
       dispatch(stepSelected({ pathname: flow.pathname, stepId: null }));
     }
@@ -632,6 +680,20 @@ const FlowTabPane = ({ tab }) => {
           onEditFlow={() => dispatch(runClosed({ pathname: flow.pathname }))}
         />
 
+        {hasInspector ? (
+          <button
+            type="button"
+            className="flow-inspector-toggle"
+            aria-pressed={inspectorShown}
+            aria-label={inspectorShown ? 'Hide the inspector' : 'Show the inspector'}
+            title={`${inspectorShown ? 'Hide' : 'Show'} the inspector (${getPlatformModifierKey()} .)`}
+            onClick={toggleInspector}
+            data-testid="flow-inspector-toggle"
+          >
+            <IconLayoutSidebarRight size={16} strokeWidth={1.5} />
+          </button>
+        ) : null}
+
         {/* At the end of the row the flow's other controls are on, rather than over the drawing:
             they are the same kind of thing — what this view is showing and what it is showing about
             — and a count that floated over the graph was the only one of them that moved with it. */}
@@ -712,7 +774,8 @@ const FlowTabPane = ({ tab }) => {
                       })
                     )
             }
-            onSelectStep={(stepId) => dispatch(stepSelected({ pathname: flow.pathname, stepId }))}
+            onSelectStep={selectStep}
+            onFocusInspector={() => splitRef.current.querySelector('[data-flow-inspector]')?.focus()}
             onToggleSubflow={toggleSubflow}
             editable={editable}
             onInsertStep={setPicker}
@@ -724,6 +787,7 @@ const FlowTabPane = ({ tab }) => {
             onDisconnect={disconnectSteps}
             onOpenSettings={(name) => {
               dispatch(stepSelected({ pathname: flow.pathname, stepId: null }));
+              setInspectorHidden(false);
               setSettingsTab(name);
             }}
           />
@@ -732,7 +796,7 @@ const FlowTabPane = ({ tab }) => {
         {/* §6.8: the sheet is the selected step's, and the flow's own `config:` when nothing is
             selected — one space, showing whichever of the two the author is looking at. A stored run
             with no selection has neither, and keeps the whole tab for the drawing. */}
-        {selectedStep || editable ? (
+        {inspectorShown ? (
           <>
             <div
               className="flow-split-handle"
@@ -770,6 +834,7 @@ const FlowTabPane = ({ tab }) => {
               <StepDetail
                 stepId={selectedStep}
                 node={selectedNode}
+                initialTab={openedByRun ? explainingTab(selectedNode) : undefined}
                 /* §8.1's declared names, so an output that resolved to nothing is a row saying so
                    rather than a row that never appears. The run's own record carries only what was
                    extracted; what the step *declares* is the description's. */
